@@ -142,7 +142,11 @@ so that you can call it for any HTTP response,
 and it will return an appropriate parser
 which may or may not contain a custom header-defined context:
 
+For a WHATWG Fetch response in Node.js, convert its body to a Node readable stream:
+
 ```javascript
+import { Readable } from 'node:stream';
+
 const myParser = JsonLdParser.fromHttpResponse(
   'http://example.org/my-file.json', // For example: response.url
   'application/json', // For example: headers.get('content-type')
@@ -150,8 +154,10 @@ const myParser = JsonLdParser.fromHttpResponse(
   {}, // Optional: Any options you want to pass to the parser
 );
 
-// Parse anything with myParser like usual
-const quads = myParser.import(response.body);
+if (!response.body) {
+  throw new Error('Expected a response body');
+}
+const quads = myParser.import(Readable.fromWeb(response.body));
 ```
 
 The `Headers` object must implement the [Headers interface from the WHATWG Fetch API](https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API/Using_Fetch#Headers).
