@@ -40,9 +40,16 @@ export class EntryHandlerPredicate implements IEntryHandler<boolean> {
 
     // Take the annotations of this value, so they stay with it when buffered
     let annotations: AnnotationsBufferEntry[] | undefined;
-    if (!isAnnotation) {
-      annotations = parsingContext.annotationsBuffer[depth];
-      delete parsingContext.annotationsBuffer[depth];
+    const pendingAnnotations = parsingContext.annotationsBuffer[depth];
+    if (!isAnnotation && pendingAnnotations) {
+      annotations = pendingAnnotations.filter(annotation => annotation.nodeDepth > depth);
+      // Annotations on the node owning this property are left for the property linking it to its parent
+      const remaining = pendingAnnotations.filter(annotation => annotation.nodeDepth <= depth);
+      if (remaining.length > 0) {
+        parsingContext.annotationsBuffer[depth] = remaining;
+      } else {
+        delete parsingContext.annotationsBuffer[depth];
+      }
     }
 
     const subjects = parsingContext.idStack[depthProperties];
@@ -99,6 +106,12 @@ export class EntryHandlerPredicate implements IEntryHandler<boolean> {
             }
           }
 
+          // Find the depth of the @annotation key, skipping array keys
+          let nodeDepth = depth - 1;
+          while (typeof keys[nodeDepth] === 'number') {
+            nodeDepth--;
+          }
+
           // Store new annotation in the buffer
           const annotationsBuffer = parsingContext.getAnnotationsBufferSafe(depthProperties);
           const newAnnotation: AnnotationsBufferEntry = {
@@ -107,6 +120,7 @@ export class EntryHandlerPredicate implements IEntryHandler<boolean> {
             reverse,
             nestedAnnotations: [],
             depth: depthProperties,
+            nodeDepth,
           };
           annotationsBuffer.push(newAnnotation);
 

@@ -12,6 +12,8 @@ export type AnnotationsBufferEntry = {
   reverse: boolean;
   nestedAnnotations: AnnotationsBufferEntry[];
   depth: number;
+  // Depth of the keys of the annotated node or value object
+  nodeDepth: number;
 };
 
 /**

@@ -12577,6 +12577,217 @@ describe('JsonLdParser', () => {
             ]);
           });
 
+          it('on nested node with @annotation before a sibling property', async() => {
+            const stream = streamifyString(`
+{
+  "@id": "ex:s",
+  "ex:p": {
+    "@annotation": { "ex:c": "x" },
+    "@id": "ex:o",
+    "ex:q": "z"
+  }
+}
+`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:p'), DF.namedNode('ex:o')),
+              DF.quad(DF.namedNode('ex:o'), DF.namedNode('ex:q'), DF.literal('z')),
+              DF.quad(
+                DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:p'), DF.namedNode('ex:o')),
+                DF.namedNode('ex:c'),
+                DF.literal('x'),
+              ),
+            ]);
+          });
+
+          it('on nested node with @annotation array before a sibling property and @id last', async() => {
+            const stream = streamifyString(`
+{
+  "ex:p": {
+    "@annotation": [
+      { "ex:c": "x" },
+      { "ex:d": "y" }
+    ],
+    "ex:q": "z",
+    "@id": "ex:o"
+  },
+  "@id": "ex:s"
+}
+`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:p'), DF.namedNode('ex:o')),
+              DF.quad(DF.namedNode('ex:o'), DF.namedNode('ex:q'), DF.literal('z')),
+              DF.quad(
+                DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:p'), DF.namedNode('ex:o')),
+                DF.namedNode('ex:c'),
+                DF.literal('x'),
+              ),
+              DF.quad(
+                DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:p'), DF.namedNode('ex:o')),
+                DF.namedNode('ex:d'),
+                DF.literal('y'),
+              ),
+            ]);
+          });
+
+          it('on nested node with @annotation before an annotated sibling property', async() => {
+            const stream = streamifyString(`
+{
+  "@id": "ex:s",
+  "ex:p": {
+    "@annotation": { "ex:c": "outer" },
+    "@id": "ex:o",
+    "ex:q": {
+      "@id": "ex:o2",
+      "@annotation": { "ex:c": "inner" }
+    }
+  }
+}
+`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:p'), DF.namedNode('ex:o')),
+              DF.quad(DF.namedNode('ex:o'), DF.namedNode('ex:q'), DF.namedNode('ex:o2')),
+              DF.quad(
+                DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:p'), DF.namedNode('ex:o')),
+                DF.namedNode('ex:c'),
+                DF.literal('outer'),
+              ),
+              DF.quad(
+                DF.quad(DF.namedNode('ex:o'), DF.namedNode('ex:q'), DF.namedNode('ex:o2')),
+                DF.namedNode('ex:c'),
+                DF.literal('inner'),
+              ),
+            ]);
+          });
+
+          it('on multiple array values with @annotation before a sibling property', async() => {
+            const stream = streamifyString(`
+{
+  "ex:p": [
+    {
+      "@annotation": { "ex:c": "1" },
+      "@id": "ex:o1",
+      "ex:q": "z"
+    },
+    {
+      "@id": "ex:o2",
+      "ex:q": "z"
+    }
+  ],
+  "@id": "ex:s"
+}
+`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:p'), DF.namedNode('ex:o1')),
+              DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:p'), DF.namedNode('ex:o2')),
+              DF.quad(DF.namedNode('ex:o1'), DF.namedNode('ex:q'), DF.literal('z')),
+              DF.quad(DF.namedNode('ex:o2'), DF.namedNode('ex:q'), DF.literal('z')),
+              DF.quad(
+                DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:p'), DF.namedNode('ex:o1')),
+                DF.namedNode('ex:c'),
+                DF.literal('1'),
+              ),
+            ]);
+          });
+
+          it('on nested node with @reverse and @annotation before a sibling property', async() => {
+            const stream = streamifyString(`
+{
+  "@context": { "rev": { "@reverse": "ex:rev" } },
+  "@id": "ex:s",
+  "rev": {
+    "@annotation": { "ex:c": "x" },
+    "@id": "ex:o",
+    "ex:q": "z"
+  }
+}
+`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('ex:o'), DF.namedNode('ex:rev'), DF.namedNode('ex:s')),
+              DF.quad(DF.namedNode('ex:o'), DF.namedNode('ex:q'), DF.literal('z')),
+              DF.quad(
+                DF.quad(DF.namedNode('ex:o'), DF.namedNode('ex:rev'), DF.namedNode('ex:s')),
+                DF.namedNode('ex:c'),
+                DF.literal('x'),
+              ),
+            ]);
+          });
+
+          it('on nested annotation with @annotation before a sibling property', async() => {
+            const stream = streamifyString(`
+{
+  "@id": "ex:s",
+  "ex:p": {
+    "@id": "ex:o",
+    "@annotation": {
+      "ex:r": {
+        "@annotation": { "ex:d": "y" },
+        "@id": "ex:r1",
+        "ex:q": "z"
+      }
+    }
+  }
+}
+`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:p'), DF.namedNode('ex:o')),
+              DF.quad(DF.namedNode('ex:r1'), DF.namedNode('ex:q'), DF.literal('z')),
+              DF.quad(
+                DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:p'), DF.namedNode('ex:o')),
+                DF.namedNode('ex:r'),
+                DF.namedNode('ex:r1'),
+              ),
+              DF.quad(
+                DF.quad(
+                  DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:p'), DF.namedNode('ex:o')),
+                  DF.namedNode('ex:r'),
+                  DF.namedNode('ex:r1'),
+                ),
+                DF.namedNode('ex:d'),
+                DF.literal('y'),
+              ),
+            ]);
+          });
+
+          it('on nested node inside @graph with @annotation before a sibling property', async() => {
+            const stream = streamifyString(`
+{
+  "@graph": {
+    "ex:p": {
+      "@annotation": { "ex:c": "x" },
+      "@id": "ex:o",
+      "ex:q": "z"
+    },
+    "@id": "ex:s"
+  },
+  "@id": "ex:g"
+}
+`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:p'), DF.namedNode('ex:o'), DF.namedNode('ex:g')),
+              DF.quad(DF.namedNode('ex:o'), DF.namedNode('ex:q'), DF.literal('z'), DF.namedNode('ex:g')),
+              DF.quad(
+                DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:p'), DF.namedNode('ex:o')),
+                DF.namedNode('ex:c'),
+                DF.literal('x'),
+                DF.namedNode('ex:g'),
+              ),
+            ]);
+          });
+
+          it('an invalid @annotation before a sibling property in a node inside top-level @graph', async() => {
+            const stream = streamifyString(`
+{
+  "@graph": {
+    "@annotation": { "ex:c": "x" },
+    "@id": "ex:o",
+    "ex:q": "z"
+  }
+}
+`);
+            await expect(arrayifyStream(stream.pipe(parser))).rejects
+              .toThrow(new ErrorCoded(`Annotations can not be made on top-level nodes`, ERROR_CODES.INVALID_ANNOTATION));
+          });
+
           it('an invalid top-level @annotation', async() => {
             const stream = streamifyString(`
 {
