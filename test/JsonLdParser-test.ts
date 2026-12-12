@@ -12109,6 +12109,86 @@ describe('JsonLdParser', () => {
               .toThrow(new ErrorCoded(`Annotations can not be made on top-level nodes`, ERROR_CODES.INVALID_ANNOTATION));
           });
 
+          it('an invalid top-level @annotation before a property', async() => {
+            const stream = streamifyString(`
+{
+  "@id": "ex:bob",
+  "@annotation": {"ex:prop": "value2"},
+  "ex:knows": {"@id": "ex:fred"}
+}
+`);
+            await expect(arrayifyStream(stream.pipe(parser))).rejects
+              .toThrow(new ErrorCoded(`Annotations can not be made on top-level nodes`, ERROR_CODES.INVALID_ANNOTATION));
+          });
+
+          it('an invalid top-level @annotation before @id', async() => {
+            const stream = streamifyString(`
+{
+  "@annotation": {"ex:prop": "value2"},
+  "@id": "ex:bob",
+  "ex:name": "Bob"
+}
+`);
+            await expect(arrayifyStream(stream.pipe(parser))).rejects
+              .toThrow(new ErrorCoded(`Annotations can not be made on top-level nodes`, ERROR_CODES.INVALID_ANNOTATION));
+          });
+
+          it('an invalid top-level @annotation in @nest', async() => {
+            const stream = streamifyString(`
+{
+  "@id": "ex:bob",
+  "@nest": {"@annotation": {"ex:prop": "value2"}},
+  "ex:knows": {"@id": "ex:fred"}
+}
+`);
+            await expect(arrayifyStream(stream.pipe(parser))).rejects
+              .toThrow(new ErrorCoded(`Annotations can not be made on top-level nodes`, ERROR_CODES.INVALID_ANNOTATION));
+          });
+
+          it('an invalid @annotation on a node in a top-level array', async() => {
+            const stream = streamifyString(`
+[
+  {
+    "@id": "ex:bob",
+    "@annotation": {"ex:prop": "value2"},
+    "ex:knows": {"@id": "ex:fred"}
+  }
+]
+`);
+            await expect(arrayifyStream(stream.pipe(parser))).rejects
+              .toThrow(new ErrorCoded(`Annotations can not be made on top-level nodes`, ERROR_CODES.INVALID_ANNOTATION));
+          });
+
+          it('an invalid @annotation on a node in a named @graph', async() => {
+            const stream = streamifyString(`
+{
+  "@id": "ex:g",
+  "@graph": {
+    "@id": "ex:bob",
+    "@annotation": {"ex:prop": "value2"},
+    "ex:knows": {"@id": "ex:fred"}
+  }
+}
+`);
+            await expect(arrayifyStream(stream.pipe(parser))).rejects
+              .toThrow(new ErrorCoded(`Annotations can not be made on top-level nodes`, ERROR_CODES.INVALID_ANNOTATION));
+          });
+
+          it('an invalid @annotation on a node in @included', async() => {
+            const stream = streamifyString(`
+{
+  "@id": "ex:alice",
+  "@included": [{
+    "@id": "ex:bob",
+    "@annotation": {"ex:prop": "value2"},
+    "ex:knows": {"@id": "ex:fred"}
+  }]
+}
+`);
+            await expect(arrayifyStream(stream.pipe(parser))).rejects
+              .toThrow(new ErrorCoded(`Annotations can not be made on top-level nodes`, ERROR_CODES.INVALID_ANNOTATION));
+          });
+
           it('an illegal @id inside an @annotation before the property', async() => {
             const stream = streamifyString(`
 {
