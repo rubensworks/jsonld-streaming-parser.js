@@ -103,7 +103,7 @@ export class ContainerHandlerIndex implements IContainerHandler {
       }
 
       if (indexProperty && !graphContainer && parsingContext.idStack[depth + 1]) {
-        // Otherwise, attach the index to the node identifier
+        // Attach the index to the node identifier
         for (const indexValue of indexValues) {
           await EntryHandlerPredicate.handlePredicateObject(
             parsingContext,
