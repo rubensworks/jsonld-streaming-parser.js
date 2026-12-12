@@ -225,6 +225,13 @@ export class EntryHandlerContainer implements IEntryHandler<{
     depth: number,
     testResult: { containers: Record<string, boolean>; handler: IContainerHandler },
   ): Promise<any> {
+    // Annotations on the entry belong to the triple that links the parent node to it
+    const annotations = parsingContext.annotationsBuffer[depth + 1];
+    if (annotations) {
+      parsingContext.getAnnotationsBufferSafe(depth - 1).push(...annotations);
+      delete parsingContext.annotationsBuffer[depth + 1];
+    }
+
     return testResult.handler.handle(testResult.containers, parsingContext, util, <string[]>keys, value, depth);
   }
 }
