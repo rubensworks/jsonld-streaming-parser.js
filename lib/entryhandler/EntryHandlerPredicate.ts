@@ -216,6 +216,12 @@ export class EntryHandlerPredicate implements IEntryHandler<boolean> {
             if (typeof parentKey === 'number') {
               parentDepthOffset++;
             } else {
+              // Annotations on our value were buffered at our depth, so move them along with the emission depth
+              const annotations = parsingContext.annotationsBuffer[depth];
+              if (annotations) {
+                parsingContext.getAnnotationsBufferSafe(depth - 1).push(...annotations);
+                delete parsingContext.annotationsBuffer[depth];
+              }
               depth--;
             }
             // eslint-disable-next-line ts/no-unsafe-assignment
