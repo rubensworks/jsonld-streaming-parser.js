@@ -12097,6 +12097,240 @@ describe('JsonLdParser', () => {
             ]);
           });
 
+          it('on nested node inside @graph with @id', async() => {
+            const stream = streamifyString(`
+{
+  "@context": {
+    "@vocab": "ex:",
+    "accordingTo": { "@type": "@id" },
+    "claimedBy": { "@reverse": "ex:claims", "@type": "@id" }
+  },
+  "@id": "ex:g",
+  "@graph": {
+    "@id": "ex:bob",
+    "knows": {
+      "@id": "ex:alice",
+      "@annotation": {
+        "accordingTo": "ex:alice",
+        "claimedBy": "ex:bob"
+      }
+    }
+  }
+}
+`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(
+                DF.namedNode('ex:bob'),
+                DF.namedNode('ex:knows'),
+                DF.namedNode('ex:alice'),
+                DF.namedNode('ex:g'),
+              ),
+              DF.quad(
+                DF.quad(DF.namedNode('ex:bob'), DF.namedNode('ex:knows'), DF.namedNode('ex:alice')),
+                DF.namedNode('ex:accordingTo'),
+                DF.namedNode('ex:alice'),
+                DF.namedNode('ex:g'),
+              ),
+              DF.quad(
+                DF.namedNode('ex:bob'),
+                DF.namedNode('ex:claims'),
+                DF.quad(DF.namedNode('ex:bob'), DF.namedNode('ex:knows'), DF.namedNode('ex:alice')),
+                DF.namedNode('ex:g'),
+              ),
+            ]);
+          });
+
+          it('on nested node inside @graph with @id after @graph', async() => {
+            const stream = streamifyString(`
+{
+  "@context": {
+    "@vocab": "ex:",
+    "accordingTo": { "@type": "@id" },
+    "claimedBy": { "@reverse": "ex:claims", "@type": "@id" }
+  },
+  "@graph": {
+    "@id": "ex:bob",
+    "knows": {
+      "@id": "ex:alice",
+      "@annotation": {
+        "accordingTo": "ex:alice",
+        "claimedBy": "ex:bob"
+      }
+    }
+  },
+  "@id": "ex:g"
+}
+`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(
+                DF.namedNode('ex:bob'),
+                DF.namedNode('ex:knows'),
+                DF.namedNode('ex:alice'),
+                DF.namedNode('ex:g'),
+              ),
+              DF.quad(
+                DF.quad(DF.namedNode('ex:bob'), DF.namedNode('ex:knows'), DF.namedNode('ex:alice')),
+                DF.namedNode('ex:accordingTo'),
+                DF.namedNode('ex:alice'),
+                DF.namedNode('ex:g'),
+              ),
+              DF.quad(
+                DF.namedNode('ex:bob'),
+                DF.namedNode('ex:claims'),
+                DF.quad(DF.namedNode('ex:bob'), DF.namedNode('ex:knows'), DF.namedNode('ex:alice')),
+                DF.namedNode('ex:g'),
+              ),
+            ]);
+          });
+
+          it('on nested node inside top-level @graph without @id', async() => {
+            const stream = streamifyString(`
+{
+  "@graph": [
+    {
+      "@id": "ex:bob",
+      "ex:knows": {
+        "@id": "ex:alice",
+        "@annotation": {
+          "ex:certainty": "high"
+        }
+      }
+    }
+  ]
+}
+`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(
+                DF.namedNode('ex:bob'),
+                DF.namedNode('ex:knows'),
+                DF.namedNode('ex:alice'),
+              ),
+              DF.quad(
+                DF.quad(DF.namedNode('ex:bob'), DF.namedNode('ex:knows'), DF.namedNode('ex:alice')),
+                DF.namedNode('ex:certainty'),
+                DF.literal('high'),
+              ),
+            ]);
+          });
+
+          it('on nested node inside @graph with subject and graph @id at the end', async() => {
+            const stream = streamifyString(`
+{
+  "@graph": {
+    "ex:knows": {
+      "@id": "ex:alice",
+      "@annotation": {
+        "ex:certainty": "high"
+      }
+    },
+    "@id": "ex:bob"
+  },
+  "@id": "ex:g"
+}
+`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(
+                DF.namedNode('ex:bob'),
+                DF.namedNode('ex:knows'),
+                DF.namedNode('ex:alice'),
+                DF.namedNode('ex:g'),
+              ),
+              DF.quad(
+                DF.quad(DF.namedNode('ex:bob'), DF.namedNode('ex:knows'), DF.namedNode('ex:alice')),
+                DF.namedNode('ex:certainty'),
+                DF.literal('high'),
+                DF.namedNode('ex:g'),
+              ),
+            ]);
+          });
+
+          it('on nested @value with nested annotation inside @graph', async() => {
+            const stream = streamifyString(`
+{
+  "@id": "ex:g",
+  "@graph": {
+    "@id": "ex:bob",
+    "ex:name": {
+      "@value": "Bob",
+      "@annotation": {
+        "ex:source": {
+          "@id": "ex:alice",
+          "@annotation": {
+            "ex:certainty": "high"
+          }
+        }
+      }
+    }
+  }
+}
+`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(
+                DF.namedNode('ex:bob'),
+                DF.namedNode('ex:name'),
+                DF.literal('Bob'),
+                DF.namedNode('ex:g'),
+              ),
+              DF.quad(
+                DF.quad(DF.namedNode('ex:bob'), DF.namedNode('ex:name'), DF.literal('Bob')),
+                DF.namedNode('ex:source'),
+                DF.namedNode('ex:alice'),
+                DF.namedNode('ex:g'),
+              ),
+              DF.quad(
+                DF.quad(
+                  DF.quad(DF.namedNode('ex:bob'), DF.namedNode('ex:name'), DF.literal('Bob')),
+                  DF.namedNode('ex:source'),
+                  DF.namedNode('ex:alice'),
+                ),
+                DF.namedNode('ex:certainty'),
+                DF.literal('high'),
+                DF.namedNode('ex:g'),
+              ),
+            ]);
+          });
+
+          it('on nested node inside a graph container', async() => {
+            const stream = streamifyString(`
+{
+  "@context": {
+    "graph": { "@id": "ex:graph", "@container": ["@graph", "@id"] }
+  },
+  "@id": "ex:s",
+  "graph": {
+    "ex:g": {
+      "@id": "ex:bob",
+      "ex:knows": {
+        "@id": "ex:alice",
+        "@annotation": {
+          "ex:certainty": "high"
+        }
+      }
+    }
+  }
+}
+`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(
+                DF.namedNode('ex:s'),
+                DF.namedNode('ex:graph'),
+                DF.namedNode('ex:g'),
+              ),
+              DF.quad(
+                DF.namedNode('ex:bob'),
+                DF.namedNode('ex:knows'),
+                DF.namedNode('ex:alice'),
+                DF.namedNode('ex:g'),
+              ),
+              DF.quad(
+                DF.quad(DF.namedNode('ex:bob'), DF.namedNode('ex:knows'), DF.namedNode('ex:alice')),
+                DF.namedNode('ex:certainty'),
+                DF.literal('high'),
+                DF.namedNode('ex:g'),
+              ),
+            ]);
+          });
+
           it('an invalid top-level @annotation', async() => {
             const stream = streamifyString(`
 {

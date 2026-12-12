@@ -51,15 +51,19 @@ export class EntryHandlerPredicate implements IEntryHandler<boolean> {
               // Emit our quad if graph @id is known
               util.emitQuadChecked(depth, subject, predicate, object, graph, reverse, isEmbedded);
             }
-          } else if (reverse) {
-            // Buffer our triple if graph @id is not known yet.
-            util.validateReverseSubject(object);
-            parsingContext.getUnidentifiedGraphBufferSafe(depthPropertiesGraph - 1).push(
-              { subject: object, predicate, object: subject, isEmbedded },
-            );
           } else {
-            parsingContext.getUnidentifiedGraphBufferSafe(depthPropertiesGraph - 1)
-              .push({ subject, predicate, object, isEmbedded });
+            // Buffer our triple and its annotations if graph @id is not known yet.
+            const annotations = parsingContext.annotationsBuffer[depth];
+            delete parsingContext.annotationsBuffer[depth];
+            if (reverse) {
+              util.validateReverseSubject(object);
+              parsingContext.getUnidentifiedGraphBufferSafe(depthPropertiesGraph - 1).push(
+                { subject: object, predicate, object: subject, isEmbedded, annotations },
+              );
+            } else {
+              parsingContext.getUnidentifiedGraphBufferSafe(depthPropertiesGraph - 1)
+                .push({ subject, predicate, object, isEmbedded, annotations });
+            }
           }
         } else {
           // Emit if no @graph was applicable

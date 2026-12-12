@@ -1131,14 +1131,15 @@ export class Util {
   }
 
   // This is a separate function to enable recursion
-  protected emitAnnotation(depth: number, quad: RDF.BaseQuad, annotation: AnnotationsBufferEntry): void {
-    // Construct annotation quad
+  public emitAnnotation(depth: number, quad: RDF.BaseQuad, annotation: AnnotationsBufferEntry): void {
+    // Quote the annotated quad as a triple, and annotate it in its own graph
+    const triple = this.dataFactory.quad(quad.subject, quad.predicate, quad.object);
     let annotationQuad;
     if (annotation.reverse) {
       this.validateReverseSubject(annotation.object);
-      annotationQuad = this.dataFactory.quad(annotation.object, annotation.predicate, quad);
+      annotationQuad = this.dataFactory.quad(annotation.object, annotation.predicate, triple, quad.graph);
     } else {
-      annotationQuad = this.dataFactory.quad(quad, annotation.predicate, annotation.object);
+      annotationQuad = this.dataFactory.quad(triple, annotation.predicate, annotation.object, quad.graph);
     }
 
     // Emit annotated quad

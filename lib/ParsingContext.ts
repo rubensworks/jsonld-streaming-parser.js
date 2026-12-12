@@ -87,6 +87,7 @@ export class ParsingContext {
     predicate: RDF.Term;
     object: RDF.Term;
     isEmbedded: boolean;
+    annotations?: AnnotationsBufferEntry[];
   }[][];
 
   // Stack of annotation objects on incomplete nodes.
@@ -420,6 +421,7 @@ export class ParsingContext {
     predicate: RDF.Term;
     object: RDF.Term;
     isEmbedded: boolean;
+    annotations?: AnnotationsBufferEntry[];
   }[] {
     let buffer = this.unidentifiedGraphsBuffer[depth];
     if (!buffer) {
