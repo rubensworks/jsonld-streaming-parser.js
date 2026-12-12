@@ -489,7 +489,8 @@ export class Util {
         // so this is handled already when we get here.
           return [];
         }
-        if ('@graph' in Util.getContextValueContainer(await this.parsingContext.getContext(keys), key)) {
+        if ('@graph' in Util.getContextValueContainer(await this.parsingContext.getContext(keys), key) &&
+          !this.parsingContext.graphMapArrayValueStack[depth]) {
         // We are processing a graph container
           if (await this.isEmptyContainerMap(key, value, keys)) {
             return [];

@@ -9168,7 +9168,7 @@ describe('JsonLdParser', () => {
             await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([]);
           });
 
-          it('with @id and graph map with @index with an empty map in an array', async() => {
+          it('with @id and graph map with @index with an empty node in an array', async() => {
             const stream = streamifyString(`
 {
   "@context": {
@@ -9178,7 +9178,9 @@ describe('JsonLdParser', () => {
   "@id": "http://ex.org/myid",
   "p": [ {} ]
 }`);
-            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([]);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('http://ex.org/myid'), DF.namedNode('http://ex.org/pred1'), DF.blankNode('b0')),
+            ]);
           });
 
           it('with @id and graph map with @index with multiple lead node values', async() => {
@@ -9544,6 +9546,81 @@ describe('JsonLdParser', () => {
             ]);
           });
 
+          it('with @id and graph map with @index with an array of node values', async() => {
+            const stream = streamifyString(`
+{
+  "@context": {
+    "ex": "http://ex.org/",
+    "p": { "@id": "http://ex.org/pred1", "@container": [ "@graph", "@index" ] },
+    "value": "ex:value"
+  },
+  "@id": "http://ex.org/myid",
+  "p": [ {}, { "value": "1539" } ]
+}`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('http://ex.org/myid'), DF.namedNode('http://ex.org/pred1'), DF.blankNode('b0')),
+              DF.quad(DF.namedNode('http://ex.org/myid'), DF.namedNode('http://ex.org/pred1'), DF.blankNode('b1')),
+              DF.quad(DF.blankNode('b1'), DF.namedNode('http://ex.org/value'), DF.literal('1539')),
+            ]);
+          });
+
+          it('with @id and graph map with @index with an array of node values with @id', async() => {
+            const stream = streamifyString(`
+{
+  "@context": {
+    "@base": "http://example.com/entries/",
+    "ex": "http://ex.org/",
+    "p": { "@id": "http://ex.org/pred1", "@container": [ "@graph", "@index" ] },
+    "value": "ex:value"
+  },
+  "@id": "http://ex.org/myid",
+  "p": [
+    { "@id": "value0", "value": "0" },
+    { "value": "1" }
+  ]
+}`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('http://ex.org/myid'), DF.namedNode('http://ex.org/pred1'), DF.namedNode('http://example.com/entries/value0')),
+              DF.quad(DF.namedNode('http://ex.org/myid'), DF.namedNode('http://ex.org/pred1'), DF.blankNode('b1')),
+              DF.quad(DF.namedNode('http://example.com/entries/value0'), DF.namedNode('http://ex.org/value'), DF.literal('0')),
+              DF.quad(DF.blankNode('b1'), DF.namedNode('http://ex.org/value'), DF.literal('1')),
+            ]);
+          });
+
+          it('with @id and graph map with @index and @set with a nested array of node values', async() => {
+            const stream = streamifyString(`
+{
+  "@context": {
+    "ex": "http://ex.org/",
+    "p": { "@id": "http://ex.org/pred1", "@container": [ "@graph", "@index", "@set" ] },
+    "value": "ex:value"
+  },
+  "@id": "http://ex.org/myid",
+  "p": [[ { "value": "1539" } ]]
+}`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('http://ex.org/myid'), DF.namedNode('http://ex.org/pred1'), DF.blankNode('b0')),
+              DF.quad(DF.blankNode('b0'), DF.namedNode('http://ex.org/value'), DF.literal('1539')),
+            ]);
+          });
+
+          it('with @id and graph map with @index with an array of graph objects', async() => {
+            const stream = streamifyString(`
+{
+  "@context": {
+    "ex": "http://ex.org/",
+    "p": { "@id": "http://ex.org/pred1", "@container": [ "@graph", "@index" ] },
+    "value": "ex:value"
+  },
+  "@id": "http://ex.org/myid",
+  "p": [ { "@graph": { "value": "1539" } } ]
+}`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('http://ex.org/myid'), DF.namedNode('http://ex.org/pred1'), DF.blankNode('g0')),
+              DF.quad(DF.blankNode('b0'), DF.namedNode('http://ex.org/value'), DF.literal('1539'), DF.blankNode('g0')),
+            ]);
+          });
+
           it('with @id and graph map with @index and @index prop', async() => {
             const stream = streamifyString(`
 {
@@ -9742,6 +9819,31 @@ describe('JsonLdParser', () => {
         });
 
         describe('for combinations', () => {
+          it('with @id and graph map with @id with an array of node values', async() => {
+            const stream = streamifyString(`
+{
+  "@context": {
+    "@base": "http://example.com/entries/",
+    "ex": "http://ex.org/",
+    "p": { "@id": "http://ex.org/pred1", "@container": [ "@graph", "@id" ] },
+    "value": "ex:value"
+  },
+  "@id": "http://ex.org/myid",
+  "p": [
+    {},
+    { "value": "0", "@id": "value0" },
+    { "value": "1" }
+  ]
+}`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('http://ex.org/myid'), DF.namedNode('http://ex.org/pred1'), DF.blankNode('b0')),
+              DF.quad(DF.namedNode('http://ex.org/myid'), DF.namedNode('http://ex.org/pred1'), DF.namedNode('http://example.com/entries/value0')),
+              DF.quad(DF.namedNode('http://ex.org/myid'), DF.namedNode('http://ex.org/pred1'), DF.blankNode('b1')),
+              DF.quad(DF.namedNode('http://example.com/entries/value0'), DF.namedNode('http://ex.org/value'), DF.literal('0')),
+              DF.quad(DF.blankNode('b1'), DF.namedNode('http://ex.org/value'), DF.literal('1')),
+            ]);
+          });
+
           it('an index container with a type-scoped context overriding a prop as a type container', async() => {
             const stream = streamifyString(`
 {
