@@ -1,6 +1,6 @@
 import type * as RDF from '@rdfjs/types';
 import { parse as parseLinkHeader } from 'http-link-header';
-import type { IDocumentLoader, JsonLdContext } from 'jsonld-context-parser';
+import type { IDocumentLoader, JsonLdContext, JsonLdContextNormalized } from 'jsonld-context-parser';
 import { ERROR_CODES, ErrorCoded, Util as ContextUtil } from 'jsonld-context-parser';
 import type { Readable } from 'readable-stream';
 import { PassThrough, Transform } from 'readable-stream';
@@ -52,11 +52,11 @@ export class JsonLdParser extends Transform implements RDF.Sink<EventEmitter, RD
 
   private readonly jsonParser: any;
   // Jobs that are not started yet that process a @context (only used if streamingProfile is false)
-  private readonly contextJobs: (() => Promise<void>)[][];
+  private readonly contextJobs: { job: () => Promise<void>; keys: any[] }[][];
   // Jobs that are not started yet that process a @type (only used if streamingProfile is false)
   private readonly typeJobs: { job: () => Promise<void>; keys: string[] }[];
   // Jobs that are not started yet because of a missing @context or @type (only used if streamingProfile is false)
-  private readonly contextAwaitingJobs: { job: () => Promise<void>; keys: string[]; depth: number }[];
+  private readonly contextAwaitingJobs: { job: () => Promise<void>; keys: string[]; depth: number; value: any }[];
 
   // The last depth that was processed.
   private lastDepth: number;
@@ -493,10 +493,10 @@ export class JsonLdParser extends Transform implements RDF.Sink<EventEmitter, RD
             if (!jobs) {
               jobs = this.contextJobs[depth] = [];
             }
-            jobs.push(valueJobCb);
+            jobs.push({ job: valueJobCb, keys });
           } else {
             // eslint-disable-next-line ts/no-unsafe-assignment
-            this.contextAwaitingJobs.push({ job: valueJobCb, keys, depth });
+            this.contextAwaitingJobs.push({ job: valueJobCb, keys, depth, value });
           }
         } else {
           // Make sure that our value jobs are chained synchronously
@@ -530,15 +530,70 @@ export class JsonLdParser extends Transform implements RDF.Sink<EventEmitter, RD
   }
 
   /**
+   * Temporarily apply the type-scoped contexts of all ancestor nodes of a buffered @context entry,
+   * as these @type entries are only handled after all @context entries.
+   * @param keys The keys of a @context entry.
+   * @param nodeEntries The buffered entries, indexed by the keys of the node they belong to.
+   * @param nodeScopedContexts The type-scoped contexts of nodes that were determined before, indexed in the same way.
+   * @return {Promise<() => void>} A promise resolving to a callback that restores the original contexts.
+   */
+  protected async applyAncestorTypeScopedContexts(
+    keys: any[],
+    nodeEntries: Record<string, { keys: string[]; depth: number; value: any }[]>,
+    nodeScopedContexts: Record<string, Promise<JsonLdContextNormalized>[]>,
+  ): Promise<() => void> {
+    const restores: (() => void)[] = [];
+    for (let depth = 1; depth < keys.length - 1; depth++) {
+      const nodeKeys = keys.slice(0, depth);
+      const nodeId = JSON.stringify(nodeKeys);
+      let scopedContexts = nodeScopedContexts[nodeId];
+      if (!scopedContexts) {
+        scopedContexts = nodeScopedContexts[nodeId] = [];
+        for (const entry of nodeEntries[nodeId]) {
+          if (await this.util.unaliasKeyword(entry.keys[depth], entry.keys, depth, true) === '@type') {
+            const scopedContext = EntryHandlerKeywordType.getTypeScopedContext(
+              this.parsingContext,
+              await this.parsingContext.getContext(entry.keys),
+              Array.isArray(entry.value) ? <string[]>entry.value : [ <string>entry.value ],
+            );
+            if (scopedContext) {
+              scopedContexts.push(scopedContext);
+            }
+          }
+        }
+      }
+      for (const scopedContext of scopedContexts) {
+        const originalContext = this.parsingContext.contextTree.getContextExact(nodeKeys);
+        this.parsingContext.contextTree.setContext(nodeKeys, scopedContext);
+        restores.unshift(() => this.parsingContext.contextTree.setContext(nodeKeys, originalContext));
+      }
+    }
+    return () => {
+      for (const restore of restores) {
+        restore();
+      }
+    };
+  }
+
+  /**
    * Execute all buffered jobs.
    * @return {Promise<void>} A promise resolving if all jobs are finished.
    */
   protected async executeBufferedJobs(): Promise<void> {
+    // Index the buffered entries by the node they belong to
+    const nodeEntries: Record<string, { keys: string[]; depth: number; value: any }[]> = {};
+    for (const job of this.contextAwaitingJobs) {
+      (nodeEntries[JSON.stringify(job.keys.slice(0, job.depth))] ??= []).push(job);
+    }
+    const nodeScopedContexts: Record<string, Promise<JsonLdContextNormalized>[]> = {};
+
     // Handle context jobs
     for (const jobs of this.contextJobs) {
       if (jobs) {
         for (const job of jobs) {
-          await job();
+          const restoreContexts = await this.applyAncestorTypeScopedContexts(job.keys, nodeEntries, nodeScopedContexts);
+          await job.job();
+          restoreContexts();
         }
       }
     }

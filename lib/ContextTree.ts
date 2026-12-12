@@ -24,6 +24,16 @@ export class ContextTree {
     return this.context ? this.context.then(context => ({ context, depth: 0 })) : null;
   }
 
+  public getContextExact(keys: any[]): Promise<JsonLdContextNormalized> | null {
+    if (keys.length === 0) {
+      return this.context;
+    }
+    // eslint-disable-next-line ts/no-unsafe-assignment
+    const [ head, ...tail ] = keys;
+    const subTree = this.subTrees[head];
+    return subTree ? subTree.getContextExact(tail) : null;
+  }
+
   public setContext(keys: any[], context: Promise<JsonLdContextNormalized> | null): void {
     if (keys.length === 0) {
       this.context = context;

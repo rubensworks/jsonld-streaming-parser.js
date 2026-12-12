@@ -56,6 +56,19 @@ describe('ContextTree', () => {
       expect(tree.getContext([ 'a' ])).toBeFalsy();
       await expect(tree.getContext([ 'a', 'b' ])).resolves.toEqual({ context: await c2, depth: 2 });
     });
+
+    it('should get exact contexts', async() => {
+      const c1 = Promise.resolve(new JsonLdContextNormalized({}));
+      const c2 = Promise.resolve(new JsonLdContextNormalized({}));
+      tree.setContext([], c1);
+      tree.setContext([ 'a', 'b' ], c2);
+
+      expect(tree.getContextExact([])).toBe(c1);
+      expect(tree.getContextExact([ 'a' ])).toBeNull();
+      expect(tree.getContextExact([ 'a', 'b' ])).toBe(c2);
+      expect(tree.getContextExact([ 'a', 'b', 'c' ])).toBeNull();
+      expect(tree.getContextExact([ 'b' ])).toBeNull();
+    });
   });
 
   describe('an instance with a root context', () => {
