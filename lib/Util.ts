@@ -31,10 +31,6 @@ export class Util {
   public readonly rdfJson: RDF.NamedNode;
 
   private readonly parsingContext: ParsingContext;
-  /**
-   * Blank node labels from the document, each mapped to a fresh blank node from the data factory,
-   * so a label is never copied into the output (consistent with jsonld.js).
-   */
   private readonly blankNodeLabels: Map<string, RDF.BlankNode> = new Map();
 
   public constructor(options: { parsingContext: ParsingContext; dataFactory?: RDF.DataFactory<RDF.BaseQuad> }) {
