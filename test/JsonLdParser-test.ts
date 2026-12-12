@@ -91,6 +91,33 @@ describe('JsonLdParser', () => {
         DF.quad(DF.namedNode('https://some.credential'), DF.namedNode('http://www.w3.org/1999/02/22-rdf-syntax-ns#type'), DF.namedNode('https://www.w3.org/2018/credentials#VerifiableCredential')),
       ]);
     });
+
+    it('should parse a VP with a VC that has an embedded context', async() => {
+      const stream = streamifyString(JSON.stringify({
+        '@context': [
+          'https://www.w3.org/2018/credentials/v1',
+        ],
+        type: 'VerifiablePresentation',
+        holder: 'https://some.holder',
+        verifiableCredential: [
+          {
+            id: 'https://some.credential',
+            type: [
+              'VerifiableCredential',
+            ],
+            '@context': [
+              'https://www.w3.org/2018/credentials/v1',
+            ],
+          },
+        ],
+      }));
+      await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+        DF.quad(DF.namedNode('https://some.credential'), DF.namedNode('http://www.w3.org/1999/02/22-rdf-syntax-ns#type'), DF.namedNode('https://www.w3.org/2018/credentials#VerifiableCredential'), DF.blankNode('g')),
+        DF.quad(DF.blankNode('p'), DF.namedNode('http://www.w3.org/1999/02/22-rdf-syntax-ns#type'), DF.namedNode('https://www.w3.org/2018/credentials#VerifiablePresentation')),
+        DF.quad(DF.blankNode('p'), DF.namedNode('https://www.w3.org/2018/credentials#holder'), DF.namedNode('https://some.holder')),
+        DF.quad(DF.blankNode('p'), DF.namedNode('https://www.w3.org/2018/credentials#verifiableCredential'), DF.blankNode('g')),
+      ]);
+    });
   });
 
   describe('#fromHttpResponse', () => {
@@ -5776,6 +5803,42 @@ describe('JsonLdParser', () => {
               DF.quad(DF.namedNode('http://example/base-base#base-id'), DF.namedNode('http://example/p'), DF.namedNode('http://example/typed-base#typed-id')),
             ]);
           });
+
+          it('with a predicate with a graph container and an inner node with an out-of-order context', async() => {
+            const stream = streamifyString(`
+{
+  "nested": [
+    {
+      "@id": "ex:inner",
+      "@type": "Inner",
+      "foo": "bar",
+      "@context": {
+        "foo": "ex:foo"
+      }
+    }
+  ],
+  "@id": "ex:outer",
+  "@type": "Outer",
+  "@context": {
+    "Outer": {
+      "@id": "ex:Outer",
+      "@context": {
+        "nested": {
+          "@id": "ex:nested",
+          "@container": "@graph"
+        }
+      }
+    },
+    "Inner": "ex:Inner"
+  }
+}`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('ex:inner'), DF.namedNode('ex:foo'), DF.literal('bar'), DF.blankNode('g0')),
+              DF.quad(DF.namedNode('ex:inner'), DF.namedNode('http://www.w3.org/1999/02/22-rdf-syntax-ns#type'), DF.namedNode('ex:Inner'), DF.blankNode('g0')),
+              DF.quad(DF.namedNode('ex:outer'), DF.namedNode('ex:nested'), DF.blankNode('g0')),
+              DF.quad(DF.namedNode('ex:outer'), DF.namedNode('http://www.w3.org/1999/02/22-rdf-syntax-ns#type'), DF.namedNode('ex:Outer')),
+            ]);
+          });
         });
       });
 
@@ -11177,6 +11240,200 @@ describe('JsonLdParser', () => {
               DF.quad(DF.namedNode('ex:inner'), DF.namedNode('ex:foo'), DF.literal('bar'), DF.blankNode('g0')),
               DF.quad(DF.namedNode('ex:outer'), DF.namedNode('ex:nested'), DF.blankNode('g0')),
               DF.quad(DF.namedNode('ex:outer'), DF.namedNode('http://www.w3.org/1999/02/22-rdf-syntax-ns#type'), DF.namedNode('ex:Outer')),
+            ]);
+          });
+
+          it('should handle a graph container with an array value', async() => {
+            const stream = streamifyString(`
+{
+  "@context": {
+    "foo": "ex:foo",
+    "Outer": {
+      "@id": "ex:Outer",
+      "@context": {
+        "nested": {
+          "@id": "ex:nested",
+          "@container": "@graph"
+        }
+      }
+    }
+  },
+  "@type": "Outer",
+  "@id": "ex:outer",
+  "nested": [
+    {
+      "@id": "ex:inner",
+      "foo": "bar"
+    }
+  ]
+}
+`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('ex:inner'), DF.namedNode('ex:foo'), DF.literal('bar'), DF.blankNode('g0')),
+              DF.quad(DF.namedNode('ex:outer'), DF.namedNode('ex:nested'), DF.blankNode('g0')),
+              DF.quad(DF.namedNode('ex:outer'), DF.namedNode('http://www.w3.org/1999/02/22-rdf-syntax-ns#type'), DF.namedNode('ex:Outer')),
+            ]);
+          });
+
+          it('should handle a graph container with an array value with embedded contexts', async() => {
+            const stream = streamifyString(`
+{
+  "@context": {
+    "@version": 1.1,
+    "@protected": true,
+    "id": "@id",
+    "type": "@type",
+    "Outer": {
+      "@id": "ex:Outer",
+      "@context": {
+        "@protected": true,
+        "nested": {
+          "@id": "ex:nested",
+          "@type": "@id",
+          "@container": "@graph"
+        }
+      }
+    },
+    "Inner": "ex:Inner"
+  },
+  "type": "Outer",
+  "id": "ex:outer",
+  "nested": [
+    {
+      "@context": {
+        "foo": "ex:foo"
+      },
+      "type": "Inner",
+      "id": "ex:inner",
+      "foo": "bar"
+    }
+  ]
+}
+`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('ex:inner'), DF.namedNode('http://www.w3.org/1999/02/22-rdf-syntax-ns#type'), DF.namedNode('ex:Inner'), DF.blankNode('g0')),
+              DF.quad(DF.namedNode('ex:inner'), DF.namedNode('ex:foo'), DF.literal('bar'), DF.blankNode('g0')),
+              DF.quad(DF.namedNode('ex:outer'), DF.namedNode('ex:nested'), DF.blankNode('g0')),
+              DF.quad(DF.namedNode('ex:outer'), DF.namedNode('http://www.w3.org/1999/02/22-rdf-syntax-ns#type'), DF.namedNode('ex:Outer')),
+            ]);
+          });
+
+          it('should handle embedded contexts in nested nodes', async() => {
+            const stream = streamifyString(`
+{
+  "@context": {
+    "Outer": {
+      "@id": "ex:Outer",
+      "@context": {
+        "nested": "ex:nested"
+      }
+    }
+  },
+  "@type": "Outer",
+  "@id": "ex:outer",
+  "nested": {
+    "@context": {
+      "foo": "ex:foo"
+    },
+    "@id": "ex:inner",
+    "foo": "bar"
+  }
+}
+`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('ex:inner'), DF.namedNode('ex:foo'), DF.literal('bar')),
+              DF.quad(DF.namedNode('ex:outer'), DF.namedNode('ex:nested'), DF.namedNode('ex:inner')),
+              DF.quad(DF.namedNode('ex:outer'), DF.namedNode('http://www.w3.org/1999/02/22-rdf-syntax-ns#type'), DF.namedNode('ex:Outer')),
+            ]);
+          });
+
+          it('should handle embedded contexts in nested nodes with property-scoped contexts', async() => {
+            const stream = streamifyString(`
+{
+  "@context": {
+    "Outer": {
+      "@id": "ex:Outer",
+      "@context": {
+        "nested": {
+          "@id": "ex:nested",
+          "@context": {
+            "foo": "ex:foo"
+          }
+        }
+      }
+    }
+  },
+  "@type": "Outer",
+  "@id": "ex:outer",
+  "nested": {
+    "@context": {
+      "bar": "ex:bar"
+    },
+    "@id": "ex:inner",
+    "foo": "a",
+    "bar": "b"
+  }
+}
+`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('ex:inner'), DF.namedNode('ex:foo'), DF.literal('a')),
+              DF.quad(DF.namedNode('ex:inner'), DF.namedNode('ex:bar'), DF.literal('b')),
+              DF.quad(DF.namedNode('ex:outer'), DF.namedNode('ex:nested'), DF.namedNode('ex:inner')),
+              DF.quad(DF.namedNode('ex:outer'), DF.namedNode('http://www.w3.org/1999/02/22-rdf-syntax-ns#type'), DF.namedNode('ex:Outer')),
+            ]);
+          });
+
+          it('should handle embedded contexts in nested nodes of sibling nodes', async() => {
+            const stream = streamifyString(`
+{
+  "@context": {
+    "Outer": {
+      "@id": "ex:Outer",
+      "@context": {
+        "nested": "ex:nested"
+      }
+    },
+    "Other": "ex:Other"
+  },
+  "@graph": [
+    {
+      "@type": "Outer",
+      "ex:p": "1",
+      "nested": {
+        "@context": {
+          "foo": "ex:foo"
+        },
+        "foo": "a"
+      }
+    },
+    {
+      "@type": "Other",
+      "ex:p": "2"
+    },
+    {
+      "@type": [ "Outer" ],
+      "ex:p": "3",
+      "nested": {
+        "@context": {
+          "foo": "ex:foo"
+        },
+        "foo": "b"
+      }
+    }
+  ]
+}
+`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(DF.blankNode('a'), DF.namedNode('ex:foo'), DF.literal('a')),
+              DF.quad(DF.blankNode('o1'), DF.namedNode('ex:nested'), DF.blankNode('a')),
+              DF.quad(DF.blankNode('o1'), DF.namedNode('ex:p'), DF.literal('1')),
+              DF.quad(DF.blankNode('o1'), DF.namedNode('http://www.w3.org/1999/02/22-rdf-syntax-ns#type'), DF.namedNode('ex:Outer')),
+              DF.quad(DF.blankNode('o2'), DF.namedNode('ex:p'), DF.literal('2')),
+              DF.quad(DF.blankNode('o2'), DF.namedNode('http://www.w3.org/1999/02/22-rdf-syntax-ns#type'), DF.namedNode('ex:Other')),
+              DF.quad(DF.blankNode('b'), DF.namedNode('ex:foo'), DF.literal('b')),
+              DF.quad(DF.blankNode('o3'), DF.namedNode('ex:nested'), DF.blankNode('b')),
+              DF.quad(DF.blankNode('o3'), DF.namedNode('ex:p'), DF.literal('3')),
+              DF.quad(DF.blankNode('o3'), DF.namedNode('http://www.w3.org/1999/02/22-rdf-syntax-ns#type'), DF.namedNode('ex:Outer')),
             ]);
           });
 

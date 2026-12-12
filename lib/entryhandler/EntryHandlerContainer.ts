@@ -93,8 +93,14 @@ export class EntryHandlerContainer implements IEntryHandler<{
     // A flag that is enabled when @graph container should be tested in next iteration
     let checkGraphContainer = false;
 
+    // Determine the context of the node that contains the container key, skipping array keys
+    let keysContainer = keys.slice(0, depth);
+    while (typeof keysContainer.at(-1) === 'number') {
+      keysContainer = keysContainer.slice(0, -1);
+    }
+    const context = await parsingContext.getContext(keysContainer);
+
     // Iterate from deeper to higher
-    const context = await parsingContext.getContext(keys, 2);
     for (let i = depth - 1; i >= 0; i--) {
       // Skip array keys
       if (typeof keys[i] !== 'number') {

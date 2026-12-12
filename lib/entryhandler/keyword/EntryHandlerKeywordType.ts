@@ -12,6 +12,51 @@ export class EntryHandlerKeywordType extends EntryHandlerKeyword {
     super('@type');
   }
 
+  /**
+   * Determine the context that results from applying the type-scoped contexts of the given types.
+   * @param parsingContext A parsing context.
+   * @param context The context in which the types occur.
+   * @param types An array of types.
+   * @return A promise resolving to the type-scoped context, or undefined if no type-scoped contexts apply.
+   */
+  public static getTypeScopedContext(
+    parsingContext: ParsingContext,
+    context: JsonLdContextNormalized,
+    types: string[],
+  ): Promise<JsonLdContextNormalized> | undefined {
+    let scopedContext: Promise<JsonLdContextNormalized> = Promise.resolve(context);
+    let hasTypedScopedContext = false;
+    // Spec requires lexicographical ordering
+    for (const element of [ ...types ].sort((a, b) => String(a).localeCompare(String(b)))) {
+      // eslint-disable-next-line ts/no-unsafe-assignment
+      const typeContext = Util.getContextValue(context, '@context', element, null);
+      if (typeContext) {
+        hasTypedScopedContext = true;
+        // eslint-disable-next-line ts/no-unsafe-argument
+        scopedContext = scopedContext.then(c => parsingContext.parseContext(typeContext, c.getContextRaw()));
+      }
+    }
+    if (!hasTypedScopedContext) {
+      return undefined;
+    }
+
+    // Do not propagate by default
+    return scopedContext.then((c) => {
+      // Set the original context at this depth as a fallback
+      // This is needed when a context was already defined at the given depth,
+      // and this context needs to remain accessible from child nodes when propagation is disabled.
+      if (c.getContextRaw()['@propagate'] !== true) {
+        return new JsonLdContextNormalized({
+          ...c.getContextRaw(),
+          '@propagate': false,
+          '@__propagateFallback': context.getContextRaw(),
+        });
+      }
+
+      return c;
+    });
+  }
+
   public isStackProcessor(): boolean {
     return false;
   }
@@ -67,22 +112,11 @@ export class EntryHandlerKeywordType extends EntryHandlerKeyword {
     }
 
     // Collect type-scoped contexts if they exist
-    let scopedContext: Promise<JsonLdContextNormalized> = Promise.resolve(context);
-    let hasTypedScopedContext = false;
-    // Spec requires lexicographical ordering
-    for (const element of elements.sort((a, b) => String(a).localeCompare(String(b)))) {
-      // eslint-disable-next-line ts/no-unsafe-assignment
-      const typeContext = Util.getContextValue(context, '@context', <string>element, null);
-      if (typeContext) {
-        hasTypedScopedContext = true;
-        // eslint-disable-next-line ts/no-unsafe-argument
-        scopedContext = scopedContext.then(c => parsingContext.parseContext(typeContext, c.getContextRaw()));
-      }
-    }
+    const scopedContext = EntryHandlerKeywordType.getTypeScopedContext(parsingContext, context, <string[]>elements);
 
     // Error if an out-of-order type-scoped context was found when support is not enabled.
     if (parsingContext.streamingProfile &&
-      (hasTypedScopedContext || !parsingContext.streamingProfileAllowOutOfOrderPlainType) &&
+      (scopedContext !== undefined || !parsingContext.streamingProfileAllowOutOfOrderPlainType) &&
       (parsingContext.processingStack[depth] || parsingContext.idStack[depth])) {
       parsingContext.emitError(
         new ErrorCoded('Found an out-of-order type-scoped context, while streaming is enabled.' +
@@ -91,24 +125,7 @@ export class EntryHandlerKeywordType extends EntryHandlerKeyword {
     }
 
     // If at least least one type-scoped context applies, set them in the tree.
-    if (hasTypedScopedContext) {
-      // Do not propagate by default
-      scopedContext = scopedContext.then((c) => {
-        // Set the original context at this depth as a fallback
-        // This is needed when a context was already defined at the given depth,
-        // and this context needs to remain accessible from child nodes when propagation is disabled.
-        if (c.getContextRaw()['@propagate'] !== true) {
-          return new JsonLdContextNormalized({
-            ...c.getContextRaw(),
-            '@propagate': false,
-            '@__propagateFallback': context.getContextRaw(),
-          });
-        }
-
-        return c;
-      });
-
-      // Set the new context in the context tree
+    if (scopedContext) {
       parsingContext.contextTree.setContext(<string[]>keys.slice(0, -1), scopedContext);
     }
 
