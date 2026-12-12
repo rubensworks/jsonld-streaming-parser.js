@@ -38,6 +38,20 @@ export class EntryHandlerPredicate implements IEntryHandler<boolean> {
     const depthOffsetGraph = await util.getDepthOffsetGraph(depth, keys);
     const depthPropertiesGraph: number = depth - depthOffsetGraph;
 
+    // Take the annotations of this value, so they stay with it when buffered
+    let annotations: AnnotationsBufferEntry[] | undefined;
+    const pendingAnnotations = parsingContext.annotationsBuffer[depth];
+    if (!isAnnotation && pendingAnnotations) {
+      annotations = pendingAnnotations.filter(annotation => annotation.nodeDepth > depth);
+      // Annotations on the node owning this property are left for the property linking it to its parent
+      const remaining = pendingAnnotations.filter(annotation => annotation.nodeDepth <= depth);
+      if (remaining.length > 0) {
+        parsingContext.annotationsBuffer[depth] = remaining;
+      } else {
+        delete parsingContext.annotationsBuffer[depth];
+      }
+    }
+
     const subjects = parsingContext.idStack[depthProperties];
     if (subjects && !isAnnotation) {
       // Emit directly if the @id was already defined
@@ -49,22 +63,22 @@ export class EntryHandlerPredicate implements IEntryHandler<boolean> {
           if (graphs) {
             for (const graph of graphs) {
               // Emit our quad if graph @id is known
-              util.emitQuadChecked(depth, subject, predicate, object, graph, reverse, isEmbedded);
+              util.emitQuadChecked(depth, subject, predicate, object, graph, reverse, isEmbedded, annotations);
             }
           } else if (reverse) {
-            // Buffer our triple if graph @id is not known yet.
+            // Buffer our triple and its annotations if graph @id is not known yet.
             util.validateReverseSubject(object);
             parsingContext.getUnidentifiedGraphBufferSafe(depthPropertiesGraph - 1).push(
-              { subject: object, predicate, object: subject, isEmbedded },
+              { subject: object, predicate, object: subject, isEmbedded, annotations },
             );
           } else {
             parsingContext.getUnidentifiedGraphBufferSafe(depthPropertiesGraph - 1)
-              .push({ subject, predicate, object, isEmbedded });
+              .push({ subject, predicate, object, isEmbedded, annotations });
           }
         } else {
           // Emit if no @graph was applicable
           const graph = await util.getGraphContainerValue(keys, depthProperties);
-          util.emitQuadChecked(depth, subject, predicate, object, graph, reverse, isEmbedded);
+          util.emitQuadChecked(depth, subject, predicate, object, graph, reverse, isEmbedded, annotations);
         }
       }
     } else {
@@ -92,6 +106,12 @@ export class EntryHandlerPredicate implements IEntryHandler<boolean> {
             }
           }
 
+          // Find the depth of the @annotation key, skipping array keys
+          let nodeDepth = depth - 1;
+          while (typeof keys[nodeDepth] === 'number') {
+            nodeDepth--;
+          }
+
           // Store new annotation in the buffer
           const annotationsBuffer = parsingContext.getAnnotationsBufferSafe(depthProperties);
           const newAnnotation: AnnotationsBufferEntry = {
@@ -100,6 +120,7 @@ export class EntryHandlerPredicate implements IEntryHandler<boolean> {
             reverse,
             nestedAnnotations: [],
             depth: depthProperties,
+            nodeDepth,
           };
           annotationsBuffer.push(newAnnotation);
 
@@ -115,7 +136,8 @@ export class EntryHandlerPredicate implements IEntryHandler<boolean> {
           }
         }
       } else {
-        parsingContext.getUnidentifiedValueBufferSafe(depthProperties).push({ predicate, object, reverse, isEmbedded });
+        parsingContext.getUnidentifiedValueBufferSafe(depthProperties)
+          .push({ predicate, object, reverse, isEmbedded, annotations });
       }
     }
   }

@@ -12,6 +12,8 @@ export type AnnotationsBufferEntry = {
   reverse: boolean;
   nestedAnnotations: AnnotationsBufferEntry[];
   depth: number;
+  // Depth of the keys of the annotated node or value object
+  nodeDepth: number;
 };
 
 /**
@@ -78,6 +80,7 @@ export class ParsingContext {
     object: RDF.Term;
     reverse: boolean;
     isEmbedded: boolean;
+    annotations?: AnnotationsBufferEntry[];
   }[][];
 
   // Quads that don't know their graph @id yet.
@@ -87,6 +90,7 @@ export class ParsingContext {
     predicate: RDF.Term;
     object: RDF.Term;
     isEmbedded: boolean;
+    annotations?: AnnotationsBufferEntry[];
   }[][];
 
   // Stack of annotation objects on incomplete nodes.
@@ -400,6 +404,7 @@ export class ParsingContext {
     object: RDF.Term;
     reverse: boolean;
     isEmbedded: boolean;
+    annotations?: AnnotationsBufferEntry[];
   }[] {
     let buffer = this.unidentifiedValuesBuffer[depth];
     if (!buffer) {
@@ -420,6 +425,7 @@ export class ParsingContext {
     predicate: RDF.Term;
     object: RDF.Term;
     isEmbedded: boolean;
+    annotations?: AnnotationsBufferEntry[];
   }[] {
     let buffer = this.unidentifiedGraphsBuffer[depth];
     if (!buffer) {

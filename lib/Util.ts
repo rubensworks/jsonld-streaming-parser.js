@@ -1084,6 +1084,7 @@ export class Util {
    * @param graph G
    * @param reverse If a reverse property is active.
    * @param isEmbedded If we're in an embedded node.
+   * @param annotations The annotations on this quad.
    */
   public emitQuadChecked(
     depth: number,
@@ -1093,6 +1094,7 @@ export class Util {
     graph: RDF.Term,
     reverse: boolean,
     isEmbedded: boolean,
+    annotations?: AnnotationsBufferEntry[],
   ): void {
     // Create a quad
     let quad: RDF.BaseQuad;
@@ -1120,25 +1122,22 @@ export class Util {
       this.parsingContext.emitQuad(depth, quad);
     }
 
-    // Flush annotations
-    const annotationsBuffer = this.parsingContext.annotationsBuffer[depth];
-    if (annotationsBuffer) {
-      for (const annotation of annotationsBuffer) {
-        this.emitAnnotation(depth, quad, annotation);
-      }
-      delete this.parsingContext.annotationsBuffer[depth];
+    // Emit annotations
+    for (const annotation of annotations ?? []) {
+      this.emitAnnotation(depth, quad, annotation);
     }
   }
 
   // This is a separate function to enable recursion
-  protected emitAnnotation(depth: number, quad: RDF.BaseQuad, annotation: AnnotationsBufferEntry): void {
-    // Construct annotation quad
+  public emitAnnotation(depth: number, quad: RDF.BaseQuad, annotation: AnnotationsBufferEntry): void {
+    // Quote the annotated quad as a triple, and annotate it in its own graph
+    const triple = this.dataFactory.quad(quad.subject, quad.predicate, quad.object);
     let annotationQuad;
     if (annotation.reverse) {
       this.validateReverseSubject(annotation.object);
-      annotationQuad = this.dataFactory.quad(annotation.object, annotation.predicate, quad);
+      annotationQuad = this.dataFactory.quad(annotation.object, annotation.predicate, triple, quad.graph);
     } else {
-      annotationQuad = this.dataFactory.quad(quad, annotation.predicate, annotation.object);
+      annotationQuad = this.dataFactory.quad(triple, annotation.predicate, annotation.object, quad.graph);
     }
 
     // Emit annotated quad

@@ -345,8 +345,7 @@ export class JsonLdParser extends Transform implements RDF.Sink<EventEmitter, RD
     }
 
     // Flush values at this level
-    const valueBuffer: { predicate: RDF.Term; object: RDF.Term; reverse: boolean; isEmbedded: boolean }[] =
-      this.parsingContext.unidentifiedValuesBuffer[depth];
+    const valueBuffer = this.parsingContext.unidentifiedValuesBuffer[depth];
     if (valueBuffer) {
       for (const subject of subjects) {
         const depthOffsetGraph = await this.util.getDepthOffsetGraph(depth, keys);
@@ -366,6 +365,7 @@ export class JsonLdParser extends Transform implements RDF.Sink<EventEmitter, RD
                 graph,
                 bufferedValue.reverse,
                 bufferedValue.isEmbedded,
+                bufferedValue.annotations,
               );
             }
           }
@@ -381,6 +381,7 @@ export class JsonLdParser extends Transform implements RDF.Sink<EventEmitter, RD
                 predicate: bufferedValue.predicate,
                 subject: bufferedValue.object,
                 isEmbedded: bufferedValue.isEmbedded,
+                annotations: bufferedValue.annotations,
               });
             } else {
               subGraphBuffer.push({
@@ -388,6 +389,7 @@ export class JsonLdParser extends Transform implements RDF.Sink<EventEmitter, RD
                 predicate: bufferedValue.predicate,
                 subject,
                 isEmbedded: bufferedValue.isEmbedded,
+                annotations: bufferedValue.annotations,
               });
             }
           }
@@ -399,8 +401,7 @@ export class JsonLdParser extends Transform implements RDF.Sink<EventEmitter, RD
     }
 
     // Flush graphs at this level
-    const graphBuffer: { subject: RDF.Term; predicate: RDF.Term; object: RDF.Term }[] =
-      this.parsingContext.unidentifiedGraphsBuffer[depth];
+    const graphBuffer = this.parsingContext.unidentifiedGraphsBuffer[depth];
     if (graphBuffer) {
       for (const subject of subjects) {
         // A @graph statement at the root without @id relates to the default graph,
@@ -412,12 +413,16 @@ export class JsonLdParser extends Transform implements RDF.Sink<EventEmitter, RD
           subject;
         this.parsingContext.emittedStack[depth] = true;
         for (const bufferedValue of graphBuffer) {
-          this.parsingContext.emitQuad(depth, this.util.dataFactory.quad(
+          const quad = this.util.dataFactory.quad(
             bufferedValue.subject,
             bufferedValue.predicate,
             bufferedValue.object,
             graph,
-          ));
+          );
+          this.parsingContext.emitQuad(depth, quad);
+          for (const annotation of bufferedValue.annotations ?? []) {
+            this.util.emitAnnotation(depth, quad, annotation);
+          }
         }
       }
       this.parsingContext.unidentifiedGraphsBuffer.splice(depth, 1);
