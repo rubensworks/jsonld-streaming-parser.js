@@ -96,6 +96,7 @@ listRootDepth,
       }
     } else if (parentKey === '@set') {
       // Our value is part of a set, so we just add it to the parent-parent
+      parsingContext.shiftStack(depth - 1, 2);
       await parsingContext.newOnValueJob(keys.slice(0, -2), value, depth - 2, false);
     } else if (parentKey !== undefined && parentKey !== '@type') {
       // Buffer our value using the parent key as predicate

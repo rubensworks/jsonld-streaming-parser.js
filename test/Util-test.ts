@@ -335,9 +335,9 @@ describe('Util', () => {
             .toEqualRdfTermArray([ DF.namedNode('http://ex.do.org/abc') ]);
         });
 
-        it('with a relative @id and other properties with @base in inner context should return', async() => {
+        it('with a relative @id and other properties should return the @id resolved by the node', async() => {
           context = new JsonLdContextNormalized({ '@base': 'http://ex.ignored.org/' });
-          util.parsingContext.contextTree.setContext([ 'key' ], Promise.resolve(new JsonLdContextNormalized({ '@base': 'http://ex.do.org/' })));
+          util.parsingContext.idStack[1] = [ DF.namedNode('http://ex.do.org/abc') ];
           await expect(util.valueToTerm(context, 'key', { '@id': 'abc', a: 'b' }, 0, [ 'key' ])).resolves
             .toEqualRdfTermArray([ DF.namedNode('http://ex.do.org/abc') ]);
         });

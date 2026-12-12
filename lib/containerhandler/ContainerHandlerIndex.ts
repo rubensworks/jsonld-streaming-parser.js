@@ -91,6 +91,9 @@ export class ContainerHandlerIndex implements IContainerHandler {
       } else if (!entryHasIdentifier) {
         // Force new (blank node) identifier
         delete parsingContext.idStack[depth];
+      } else if (!graphContainer) {
+        // Pass the node's own identifier to the parent
+        parsingContext.idStack[depth] = parsingContext.idStack[depth + 1];
       }
 
       await parsingContext.newOnValueJob(keys.slice(0, keys.length - depthOffset), value, depth - depthOffset, true);
