@@ -1,3 +1,4 @@
+import type * as RDF from '@rdfjs/types';
 import { ERROR_CODES, ErrorCoded, Util as ContextUtil } from 'jsonld-context-parser';
 import { EntryHandlerPredicate } from '../entryhandler/EntryHandlerPredicate';
 import type { ParsingContext } from '../ParsingContext';
@@ -24,12 +25,17 @@ export class ContainerHandlerIndex implements IContainerHandler {
   ): Promise<void> {
     if (!Array.isArray(value)) {
       const graphContainer = '@graph' in containers;
+      const depthOffset = graphContainer ? 2 : 1;
+      const entryHasIdentifier = graphContainer || Boolean(parsingContext.idStack[depth + 1]);
 
       // Check if the container is a property-based container by checking if there is a valid @index.
       const context = await parsingContext.getContext(keys);
       const indexKey = keys[depth - 1];
       // eslint-disable-next-line ts/no-unsafe-assignment
       const indexPropertyRaw = Util.getContextValueIndex(context, indexKey);
+      let indexProperty: RDF.Term | null = null;
+      let indexValues: RDF.Term[] = [];
+      let entryId: RDF.Term | null = null;
       if (indexPropertyRaw) {
         // Validate the @index value
         if (ContextUtil.isPotentialKeyword(indexPropertyRaw)) {
@@ -49,21 +55,17 @@ export class ContainerHandlerIndex implements IContainerHandler {
             );
           }
 
-          // Add an @id to the stack, so our expanded @index value can make use of it
+          // Resolve the @id so our expanded @index value can make use of it after parent emission
           // eslint-disable-next-line ts/no-unsafe-argument
-          const id = util.resourceToTerm(context, value);
-          if (id) {
-            parsingContext.idStack[depth + 1] = [ id ];
-          }
+          entryId = util.resourceToTerm(context, value);
         }
 
         // Expand the @index value
-        const indexProperty = util.createVocabOrBaseTerm(context, indexPropertyRaw);
+        indexProperty = util.createVocabOrBaseTerm(context, indexPropertyRaw);
         if (indexProperty) {
-          const indexValues = await util.valueToTerm(
+          indexValues = await util.valueToTerm(
             context,
             indexPropertyRaw,
-
             await util.getContainerKey(keys[depth], keys, depth),
             depth,
             keys,
@@ -78,30 +80,48 @@ export class ContainerHandlerIndex implements IContainerHandler {
                 util.dataFactory.quad(graphId, indexProperty, indexValue, util.getDefaultGraph()),
               );
             }
-          } else {
-            // Otherwise, attach the index to the node identifier
-            for (const indexValue of indexValues) {
-              await EntryHandlerPredicate.handlePredicateObject(
-                parsingContext,
-                util,
-                keys,
-                depth + 1,
-                indexProperty,
-                indexValue,
-                false,
-                false,
-                false,
-              );
-            }
+          } else if (value && typeof value === 'object' && !entryHasIdentifier) {
+            entryId = util.dataFactory.blankNode();
           }
         }
       }
 
-      const depthOffset = graphContainer ? 2 : 1;
+      if (entryId && typeof value === 'object') {
+        parsingContext.idStack[depth] = [ entryId ];
+      } else if (!entryHasIdentifier) {
+        // Force new (blank node) identifier
+        delete parsingContext.idStack[depth];
+      }
+
       await parsingContext.newOnValueJob(keys.slice(0, keys.length - depthOffset), value, depth - depthOffset, true);
+
+      if (entryId) {
+        parsingContext.idStack[depth + 1] = [ entryId ];
+      } else if (!entryHasIdentifier) {
+        // Copy the id to the child node
+        parsingContext.idStack[depth + 1] = parsingContext.idStack[depth];
+      }
+
+      if (indexProperty && !graphContainer && parsingContext.idStack[depth + 1]) {
+        // Attach the index to the node identifier
+        for (const indexValue of indexValues) {
+          await EntryHandlerPredicate.handlePredicateObject(
+            parsingContext,
+            util,
+            keys,
+            depth + 1,
+            indexProperty,
+            indexValue,
+            false,
+            false,
+            false,
+          );
+        }
+      }
 
       // Flush any pending flush buffers
       await parsingContext.handlePendingContainerFlushBuffers();
+      delete parsingContext.idStack[depth + 1];
     }
 
     // We have emitted a level higher

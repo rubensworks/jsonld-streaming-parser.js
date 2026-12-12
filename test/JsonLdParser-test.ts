@@ -7397,6 +7397,31 @@ describe('JsonLdParser', () => {
               DF.quad(DF.namedNode('ex:root'), DF.namedNode('ex:container'), DF.literal('B')),
             ]);
           });
+
+          it('with index map and anonymous node objects', async() => {
+            const stream = streamifyString(`
+{
+  "@context": {
+    "ex": "http://ex.org/",
+    "p": { "@id": "http://ex.org/pred1", "@container": "@index" }
+  },
+  "@id": "http://ex.org/myid",
+  "p": {
+    "Value1": {
+      "ex:name": "Name1"
+    },
+    "Value2": {
+      "ex:name": "Name2"
+    }
+  }
+}`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('http://ex.org/myid'), DF.namedNode('http://ex.org/pred1'), DF.blankNode('b1')),
+              DF.quad(DF.namedNode('http://ex.org/myid'), DF.namedNode('http://ex.org/pred1'), DF.blankNode('b2')),
+              DF.quad(DF.blankNode('b1'), DF.namedNode('http://ex.org/name'), DF.literal('Name1')),
+              DF.quad(DF.blankNode('b2'), DF.namedNode('http://ex.org/name'), DF.literal('Name2')),
+            ]);
+          });
         });
 
         describe('for property-based indexes', () => {
@@ -7419,6 +7444,60 @@ describe('JsonLdParser', () => {
               DF.quad(DF.namedNode('http://ex.org/id1'), DF.namedNode('http://ex.org/name'), DF.literal('Name1')),
               DF.quad(DF.namedNode('http://ex.org/id1'), DF.namedNode('http://ex.org/prop'), DF.literal('Value1')),
               DF.quad(DF.namedNode('http://ex.org/myid'), DF.namedNode('http://ex.org/pred1'), DF.namedNode('http://ex.org/id1')),
+            ]);
+          });
+
+          it('with @id and index map with anonymous entries', async() => {
+            const stream = streamifyString(`
+{
+  "@context": {
+    "sh": "http://www.w3.org/ns/shacl#",
+    "ex": "http://www.example.org/ns#",
+    "sh:property": {
+      "@container": "@index",
+      "@index": "sh:path"
+    },
+    "sh:path": { "@type": "@id" }
+  },
+  "@id": "ex:Document",
+  "sh:property": {
+    "ex:version": {
+      "sh:minCount": 1
+    },
+    "ex:title": [
+      { "sh:minCount": 1 },
+      {}
+    ],
+    "ex:description": {},
+    "ex:notes": [
+      {},
+      {}
+    ],
+    "ex:ignored": null,
+    "ex:summary": {
+      "@context": {
+        "ex": "http://www.example.org/ns#"
+      }
+    }
+  }
+}`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('http://www.example.org/ns#Document'), DF.namedNode('http://www.w3.org/ns/shacl#property'), DF.blankNode('b1')),
+              DF.quad(DF.blankNode('b1'), DF.namedNode('http://www.w3.org/ns/shacl#path'), DF.namedNode('http://www.example.org/ns#version')),
+              DF.quad(DF.blankNode('b1'), DF.namedNode('http://www.w3.org/ns/shacl#minCount'), DF.literal('1', DF.namedNode('http://www.w3.org/2001/XMLSchema#integer'))),
+              DF.quad(DF.namedNode('http://www.example.org/ns#Document'), DF.namedNode('http://www.w3.org/ns/shacl#property'), DF.blankNode('b2')),
+              DF.quad(DF.blankNode('b2'), DF.namedNode('http://www.w3.org/ns/shacl#path'), DF.namedNode('http://www.example.org/ns#title')),
+              DF.quad(DF.blankNode('b2'), DF.namedNode('http://www.w3.org/ns/shacl#minCount'), DF.literal('1', DF.namedNode('http://www.w3.org/2001/XMLSchema#integer'))),
+              DF.quad(DF.namedNode('http://www.example.org/ns#Document'), DF.namedNode('http://www.w3.org/ns/shacl#property'), DF.blankNode('b3')),
+              DF.quad(DF.blankNode('b3'), DF.namedNode('http://www.w3.org/ns/shacl#path'), DF.namedNode('http://www.example.org/ns#title')),
+              DF.quad(DF.namedNode('http://www.example.org/ns#Document'), DF.namedNode('http://www.w3.org/ns/shacl#property'), DF.blankNode('b4')),
+              DF.quad(DF.blankNode('b4'), DF.namedNode('http://www.w3.org/ns/shacl#path'), DF.namedNode('http://www.example.org/ns#description')),
+              DF.quad(DF.namedNode('http://www.example.org/ns#Document'), DF.namedNode('http://www.w3.org/ns/shacl#property'), DF.blankNode('b5')),
+              DF.quad(DF.blankNode('b5'), DF.namedNode('http://www.w3.org/ns/shacl#path'), DF.namedNode('http://www.example.org/ns#notes')),
+              DF.quad(DF.namedNode('http://www.example.org/ns#Document'), DF.namedNode('http://www.w3.org/ns/shacl#property'), DF.blankNode('b6')),
+              DF.quad(DF.blankNode('b6'), DF.namedNode('http://www.w3.org/ns/shacl#path'), DF.namedNode('http://www.example.org/ns#notes')),
+              DF.quad(DF.namedNode('http://www.example.org/ns#Document'), DF.namedNode('http://www.w3.org/ns/shacl#property'), DF.blankNode('b7')),
+              DF.quad(DF.blankNode('b7'), DF.namedNode('http://www.w3.org/ns/shacl#path'), DF.namedNode('http://www.example.org/ns#summary')),
             ]);
           });
 
@@ -7747,12 +7826,17 @@ describe('JsonLdParser', () => {
   },
   "@id": "http://ex.org/myid",
   "p": {
-    "Value1": "ex:id1"
+    "Value1": "ex:id1",
+    "Value2": [ "ex:id2", "ex:id3" ]
   }
 }`);
             await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
               DF.quad(DF.namedNode('http://ex.org/id1'), DF.namedNode('http://ex.org/prop'), DF.literal('Value1')),
               DF.quad(DF.namedNode('http://ex.org/myid'), DF.namedNode('http://ex.org/pred1'), DF.namedNode('http://ex.org/id1')),
+              DF.quad(DF.namedNode('http://ex.org/id2'), DF.namedNode('http://ex.org/prop'), DF.literal('Value2')),
+              DF.quad(DF.namedNode('http://ex.org/myid'), DF.namedNode('http://ex.org/pred1'), DF.namedNode('http://ex.org/id2')),
+              DF.quad(DF.namedNode('http://ex.org/id3'), DF.namedNode('http://ex.org/prop'), DF.literal('Value2')),
+              DF.quad(DF.namedNode('http://ex.org/myid'), DF.namedNode('http://ex.org/pred1'), DF.namedNode('http://ex.org/id3')),
             ]);
           });
 
