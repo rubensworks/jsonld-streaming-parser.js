@@ -455,8 +455,11 @@ export class Util {
             throw new ErrorCoded(`Found illegal neighbouring entries next to @set for key: '${key}'`, ERROR_CODES.INVALID_SET_OR_LIST_OBJECT);
           }
 
-          // No need to do anything here, this is handled at the deeper level.
-          return [];
+          // Arrays are handled at the deeper level, a single value is handled like a plain value
+          if (Array.isArray(value['@set'])) {
+            return [];
+          }
+          return await this.valueToTerm(context, key, value['@set'], depth, keys);
         }
         if ('@list' in value) {
         // No other entries are allowed in this value
