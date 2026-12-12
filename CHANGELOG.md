@@ -1,6 +1,14 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+<a name="v5.0.3"></a>
+## [v5.0.3](https://github.com/rubensworks/streaming-jsonld-parser.js/compare/v1.1.1...v5.0.3) - 2026-12-12
+
+### Fixed
+* [Relabel blank node identifiers from term definitions (#165)](https://github.com/rubensworks/streaming-jsonld-parser.js/commit/85a31ba7bc8239dc0ea83cd8d3f67ea587197084)
+* [Fix property-based @index container producing disconnected blank nodes (#161)](https://github.com/rubensworks/streaming-jsonld-parser.js/commit/325c8b315fe3b87409ece46e594378ff32a638bd)
+* [Relabel blank nodes from the document (#164)](https://github.com/rubensworks/streaming-jsonld-parser.js/commit/6b50d90a48176a4d55a2b5895df743015ac4ac76)
+
 <a name="v5.0.2"></a>
 ## [v5.0.2](https://github.com/rubensworks/streaming-jsonld-parser.js/compare/v5.0.1...v5.0.2) - 2026-10-12
 
