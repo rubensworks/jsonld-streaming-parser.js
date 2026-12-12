@@ -431,11 +431,6 @@ export class JsonLdParser extends Transform implements RDF.Sink<EventEmitter, RD
     // Push unhandled annotations up the stack as nested annotations
     const annotationsBuffer = this.parsingContext.annotationsBuffer[depth];
     if (annotationsBuffer) {
-      // Throw an error if we reach the top, and still have annotations
-      if (annotationsBuffer.length > 0 && depth === 1) {
-        this.parsingContext.emitError(new ErrorCoded(`Annotations can not be made on top-level nodes`, ERROR_CODES.INVALID_ANNOTATION));
-      }
-
       // Pass the annotations buffer up one level in the stack
       const annotationsBufferParent = this.parsingContext.getAnnotationsBufferSafe(depth - 1);
       for (const annotation of annotationsBuffer) {
