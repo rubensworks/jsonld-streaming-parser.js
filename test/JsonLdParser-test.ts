@@ -358,6 +358,45 @@ describe('JsonLdParser', () => {
       expect(new Set([ result.subject.value, result.object.value, sourceShape.object.value ]).size).toBe(3);
       expect(sourceShape.subject.equals(result.object)).toBe(true);
     });
+
+    it('should relabel blank node identifiers that come from term definitions', async() => {
+      const parser = new JsonLdParser();
+      const stream = streamifyString(`
+{
+  "@context": {
+    "T": "_:t",
+    "x": "_:",
+    "p": { "@id": "http://ex.org/p", "@type": "@vocab" }
+  },
+  "@id": "x:s",
+  "@type": [ "T", "_:t" ],
+  "p": [ "T", { "@id": "_:s" } ]
+}`);
+      const quads: RDF.BaseQuad[] = await arrayifyStream(stream.pipe(parser));
+      const s = quads[0].subject;
+      const t = quads.find(quad => quad.predicate.value === `${Util.RDF}type`)!.object;
+      expect(s.termType).toBe('BlankNode');
+      expect(t.termType).toBe('BlankNode');
+      expect(s.equals(t)).toBe(false);
+      expect(quads).toBeRdfIsomorphic([
+        DF.quad(<any> s, DF.namedNode(`${Util.RDF}type`), <any> t),
+        DF.quad(<any> s, DF.namedNode('http://ex.org/p'), <any> t),
+        DF.quad(<any> s, DF.namedNode('http://ex.org/p'), <any> s),
+      ]);
+    });
+
+    it('should error on a value @type that expands to a blank node identifier', async() => {
+      const parser = new JsonLdParser();
+      const stream = streamifyString(`
+{
+  "@context": { "T": "_:t" },
+  "http://ex.org/p": { "@value": "v", "@type": "T" }
+}`);
+      await expect(arrayifyStream(stream.pipe(parser))).rejects.toThrow(new ErrorCoded(
+        'Illegal value type (BlankNode): T',
+        ERROR_CODES.INVALID_TYPED_VALUE,
+      ));
+    });
   });
 
   (<any> each ([
