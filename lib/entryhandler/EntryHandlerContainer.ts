@@ -238,6 +238,12 @@ export class EntryHandlerContainer implements IEntryHandler<{
       delete parsingContext.annotationsBuffer[depth + 1];
     }
 
+    if ('@graph' in testResult.containers && value && typeof value === 'object' && !Array.isArray(value) &&
+      // eslint-disable-next-line ts/no-unsafe-argument
+      Object.keys(value).length === 0) {
+      // Empty entries have no children that determine their graph, so do it here to link it to the parent
+      await util.getGraphContainerValue(keys, depth + 1);
+    }
     return testResult.handler.handle(testResult.containers, parsingContext, util, <string[]>keys, value, depth);
   }
 }

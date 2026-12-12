@@ -61,8 +61,14 @@ export class ContainerHandlerIdentifier implements IContainerHandler {
 
     // Flush any pending flush buffers
     if (!await parsingContext.handlePendingContainerFlushBuffers()) {
-      // Don't emit the predicate owning this container.
-      parsingContext.emittedStack[depth] = false;
+      // eslint-disable-next-line ts/no-unsafe-argument
+      if (value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 0) {
+        // Empty nodes have no children that flush their stack, so their id must not leak into the next entry
+        delete parsingContext.idStack[depth + 1];
+      } else {
+        // Don't emit the predicate owning this container.
+        parsingContext.emittedStack[depth] = false;
+      }
     }
   }
 }

@@ -25,7 +25,6 @@ export class ContainerHandlerIndex implements IContainerHandler {
   ): Promise<void> {
     if (!Array.isArray(value)) {
       const graphContainer = '@graph' in containers;
-      const depthOffset = graphContainer ? 2 : 1;
       const entryHasIdentifier = graphContainer || Boolean(parsingContext.idStack[depth + 1]);
 
       // Check if the container is a property-based container by checking if there is a valid @index.
@@ -96,7 +95,10 @@ export class ContainerHandlerIndex implements IContainerHandler {
         parsingContext.idStack[depth] = parsingContext.idStack[depth + 1];
       }
 
-      await parsingContext.newOnValueJob(keys.slice(0, keys.length - depthOffset), value, depth - depthOffset, true);
+      // Graph container entries are linked to the parent through their graph, not as a value
+      if (!graphContainer) {
+        await parsingContext.newOnValueJob(keys.slice(0, -1), value, depth - 1, true);
+      }
 
       if (entryId) {
         parsingContext.idStack[depth + 1] = [ entryId ];
