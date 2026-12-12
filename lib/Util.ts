@@ -655,6 +655,10 @@ export class Util {
         return null;
       }
     }
+    // A prefix can expand to a blank node identifier
+    if (iri!.startsWith('_:')) {
+      return this.blankNodeForLabel(iri!.slice(2));
+    }
     return this.dataFactory.namedNode(<string> iri);
   }
 
@@ -681,6 +685,10 @@ export class Util {
       } else {
         return null;
       }
+    }
+    // A term or prefix can expand to a blank node identifier
+    if (expanded!.startsWith('_:')) {
+      return this.blankNodeForLabel(expanded!.slice(2));
     }
     return this.dataFactory.namedNode(<string> expanded);
   }
