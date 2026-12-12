@@ -11732,6 +11732,214 @@ describe('JsonLdParser', () => {
             ]);
           });
 
+          it('on nested node under @reverse', async() => {
+            const stream = streamifyString(`
+{
+  "@id": "ex:s",
+  "@reverse": {
+    "ex:prop": {
+      "@id": "ex:o",
+      "@annotation": {
+        "ex:annotation": "valueAnnotated"
+      }
+    }
+  }
+}
+`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(
+                DF.namedNode('ex:o'),
+                DF.namedNode('ex:prop'),
+                DF.namedNode('ex:s'),
+              ),
+              DF.quad(
+                DF.quad(
+                  DF.namedNode('ex:o'),
+                  DF.namedNode('ex:prop'),
+                  DF.namedNode('ex:s'),
+                ),
+                DF.namedNode('ex:annotation'),
+                DF.literal('valueAnnotated'),
+              ),
+            ]);
+          });
+
+          it('on multiple nested nodes under @reverse', async() => {
+            const stream = streamifyString(`
+{
+  "@id": "ex:s",
+  "@reverse": {
+    "ex:prop": [
+      {
+        "@id": "ex:o1",
+        "@annotation": {
+          "ex:annotation": "valueAnnotated1"
+        }
+      },
+      {
+        "@id": "ex:o2",
+        "@annotation": {
+          "ex:annotation": "valueAnnotated2"
+        }
+      }
+    ]
+  }
+}
+`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(
+                DF.namedNode('ex:o1'),
+                DF.namedNode('ex:prop'),
+                DF.namedNode('ex:s'),
+              ),
+              DF.quad(
+                DF.quad(
+                  DF.namedNode('ex:o1'),
+                  DF.namedNode('ex:prop'),
+                  DF.namedNode('ex:s'),
+                ),
+                DF.namedNode('ex:annotation'),
+                DF.literal('valueAnnotated1'),
+              ),
+              DF.quad(
+                DF.namedNode('ex:o2'),
+                DF.namedNode('ex:prop'),
+                DF.namedNode('ex:s'),
+              ),
+              DF.quad(
+                DF.quad(
+                  DF.namedNode('ex:o2'),
+                  DF.namedNode('ex:prop'),
+                  DF.namedNode('ex:s'),
+                ),
+                DF.namedNode('ex:annotation'),
+                DF.literal('valueAnnotated2'),
+              ),
+            ]);
+          });
+
+          it('on nested node under @reverse with nested annotation', async() => {
+            const stream = streamifyString(`
+{
+  "@id": "ex:s",
+  "@reverse": {
+    "ex:prop": {
+      "@id": "ex:o",
+      "@annotation": {
+        "ex:annotation": {
+          "@value": "valueAnnotated",
+          "@annotation": {
+            "ex:annotation2": "valueAnnotated2"
+          }
+        }
+      }
+    }
+  }
+}
+`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(
+                DF.namedNode('ex:o'),
+                DF.namedNode('ex:prop'),
+                DF.namedNode('ex:s'),
+              ),
+              DF.quad(
+                DF.quad(
+                  DF.namedNode('ex:o'),
+                  DF.namedNode('ex:prop'),
+                  DF.namedNode('ex:s'),
+                ),
+                DF.namedNode('ex:annotation'),
+                DF.literal('valueAnnotated'),
+              ),
+              DF.quad(
+                DF.quad(
+                  DF.quad(
+                    DF.namedNode('ex:o'),
+                    DF.namedNode('ex:prop'),
+                    DF.namedNode('ex:s'),
+                  ),
+                  DF.namedNode('ex:annotation'),
+                  DF.literal('valueAnnotated'),
+                ),
+                DF.namedNode('ex:annotation2'),
+                DF.literal('valueAnnotated2'),
+              ),
+            ]);
+          });
+
+          it('on nested node under @reverse in a nested node', async() => {
+            const stream = streamifyString(`
+{
+  "@id": "ex:s",
+  "ex:prop": {
+    "@id": "ex:o",
+    "@reverse": {
+      "ex:prop2": {
+        "@id": "ex:o2",
+        "@annotation": {
+          "ex:annotation": "valueAnnotated"
+        }
+      }
+    }
+  }
+}
+`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(
+                DF.namedNode('ex:s'),
+                DF.namedNode('ex:prop'),
+                DF.namedNode('ex:o'),
+              ),
+              DF.quad(
+                DF.namedNode('ex:o2'),
+                DF.namedNode('ex:prop2'),
+                DF.namedNode('ex:o'),
+              ),
+              DF.quad(
+                DF.quad(
+                  DF.namedNode('ex:o2'),
+                  DF.namedNode('ex:prop2'),
+                  DF.namedNode('ex:o'),
+                ),
+                DF.namedNode('ex:annotation'),
+                DF.literal('valueAnnotated'),
+              ),
+            ]);
+          });
+
+          it('on nested node under @reverse where @id comes after @reverse', async() => {
+            const stream = streamifyString(`
+{
+  "@reverse": {
+    "ex:prop": {
+      "@id": "ex:o",
+      "@annotation": {
+        "ex:annotation": "valueAnnotated"
+      }
+    }
+  },
+  "@id": "ex:s"
+}
+`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(
+                DF.namedNode('ex:o'),
+                DF.namedNode('ex:prop'),
+                DF.namedNode('ex:s'),
+              ),
+              DF.quad(
+                DF.quad(
+                  DF.namedNode('ex:o'),
+                  DF.namedNode('ex:prop'),
+                  DF.namedNode('ex:s'),
+                ),
+                DF.namedNode('ex:annotation'),
+                DF.literal('valueAnnotated'),
+              ),
+            ]);
+          });
+
           it('on nested node where @annotation comes before @id', async() => {
             const stream = streamifyString(`
 {
