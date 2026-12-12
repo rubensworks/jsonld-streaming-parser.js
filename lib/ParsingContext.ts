@@ -73,6 +73,8 @@ export class ParsingContext {
   public readonly unaliasedKeywordCacheStack: any[];
   // Stack of flags indicating if the node is a JSON literal
   public readonly jsonLiteralStack: boolean[];
+  // Stack of flags indicating if the value is an array element of a @graph-@id or @graph-@index container
+  public readonly graphMapArrayValueStack: boolean[];
   // Triples that don't know their subject @id yet.
   // L0: stack depth; L1: values
   public readonly unidentifiedValuesBuffer: {
@@ -142,6 +144,7 @@ export class ParsingContext {
     this.validationStack = [];
     this.unaliasedKeywordCacheStack = [];
     this.jsonLiteralStack = [];
+    this.graphMapArrayValueStack = [];
     this.unidentifiedValuesBuffer = [];
     this.unidentifiedGraphsBuffer = [];
     this.annotationsBuffer = [];

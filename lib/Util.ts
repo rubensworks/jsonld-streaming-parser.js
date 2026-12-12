@@ -492,8 +492,12 @@ export class Util {
         // so this is handled already when we get here.
           return [];
         }
-        if ('@graph' in Util.getContextValueContainer(await this.parsingContext.getContext(keys), key)) {
+        if ('@graph' in Util.getContextValueContainer(await this.parsingContext.getContext(keys), key) &&
+          !this.parsingContext.graphMapArrayValueStack[depth]) {
         // We are processing a graph container
+          if (await this.isEmptyContainerMap(key, value, keys)) {
+            return [];
+          }
           const graphContainerEntries = this.parsingContext.graphContainerTermStack[depth + 1];
           return graphContainerEntries ? Object.values(graphContainerEntries) : [ this.dataFactory.blankNode() ];
         }
@@ -529,7 +533,8 @@ export class Util {
             (this.parsingContext.idStack[depth + 1] = [ this.dataFactory.blankNode() ]));
         }
         // eslint-disable-next-line ts/no-unsafe-argument
-        if (value && typeof value === 'object' && Object.keys(value).length === 0) {
+        if (value && typeof value === 'object' && Object.keys(value).length === 0 &&
+          !await this.isEmptyContainerMap(key, value, keys)) {
           return [ this.dataFactory.blankNode() ];
         }
         return [];
@@ -566,6 +571,21 @@ export class Util {
         this.parsingContext.emitError(new Error(`Could not determine the RDF type of a ${type}`));
         return [];
     }
+  }
+
+  /**
+   * Check if the given value is an empty map in a container map, such as @language or @index.
+   * Such maps have no values, so they must not produce a blank node.
+   * @param {string} key The current JSON key.
+   * @param value A JSON value.
+   * @param {string[]} keys The path of keys.
+   * @return {Promise<boolean>} If the value is an empty container map.
+   */
+  public async isEmptyContainerMap(key: string, value: any, keys: string[]): Promise<boolean> {
+    const containers = Util.getContextValueContainer(await this.parsingContext.getContext(keys), key);
+    // eslint-disable-next-line ts/no-unsafe-argument
+    return Object.keys(value).length === 0 &&
+      Object.keys(EntryHandlerContainer.CONTAINER_HANDLERS).some(container => containers[container]);
   }
 
   /**
