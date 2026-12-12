@@ -2456,6 +2456,144 @@ describe('JsonLdParser', () => {
           });
         });
 
+        describe('a triple with an anonymous single-valued set', () => {
+          it('with @id and a node', async() => {
+            const stream = streamifyString(`
+{
+  "@id": "http://ex.org/myid",
+  "http://ex.org/pred1": { "@set": { "@id": "http://ex.org/a", "http://ex.org/pred2": "a" } }
+}`);
+            const output = await arrayifyStream(stream.pipe(parser));
+            expect(output).toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('http://ex.org/myid'), DF.namedNode('http://ex.org/pred1'), DF.namedNode('http://ex.org/a')),
+              DF.quad(DF.namedNode('http://ex.org/a'), DF.namedNode('http://ex.org/pred2'), DF.literal('a')),
+            ]);
+          });
+
+          it('with @id and a node without @id', async() => {
+            const stream = streamifyString(`
+{
+  "@id": "http://ex.org/myid",
+  "http://ex.org/pred1": { "@set": { "http://ex.org/pred2": "a" } }
+}`);
+            const output = await arrayifyStream(stream.pipe(parser));
+            expect(output).toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('http://ex.org/myid'), DF.namedNode('http://ex.org/pred1'), DF.blankNode('b')),
+              DF.quad(DF.blankNode('b'), DF.namedNode('http://ex.org/pred2'), DF.literal('a')),
+            ]);
+          });
+
+          it('with @id and a node with only @id', async() => {
+            const stream = streamifyString(`
+{
+  "@id": "http://ex.org/myid",
+  "http://ex.org/pred1": { "@set": { "@id": "http://ex.org/a" } }
+}`);
+            const output = await arrayifyStream(stream.pipe(parser));
+            expect(output).toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('http://ex.org/myid'), DF.namedNode('http://ex.org/pred1'), DF.namedNode('http://ex.org/a')),
+            ]);
+          });
+
+          it('with @id and an empty node', async() => {
+            const stream = streamifyString(`
+{
+  "@id": "http://ex.org/myid",
+  "http://ex.org/pred1": { "@set": {} }
+}`);
+            const output = await arrayifyStream(stream.pipe(parser));
+            expect(output).toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('http://ex.org/myid'), DF.namedNode('http://ex.org/pred1'), DF.blankNode('b')),
+            ]);
+          });
+
+          it('with @id and a string', async() => {
+            const stream = streamifyString(`
+{
+  "@id": "http://ex.org/myid",
+  "http://ex.org/pred1": { "@set": "a" }
+}`);
+            const output = await arrayifyStream(stream.pipe(parser));
+            expect(output).toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('http://ex.org/myid'), DF.namedNode('http://ex.org/pred1'), DF.literal('a')),
+            ]);
+          });
+
+          it('with @id and a value object', async() => {
+            const stream = streamifyString(`
+{
+  "@id": "http://ex.org/myid",
+  "http://ex.org/pred1": { "@set": { "@value": "a", "@language": "en" } }
+}`);
+            const output = await arrayifyStream(stream.pipe(parser));
+            expect(output).toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('http://ex.org/myid'), DF.namedNode('http://ex.org/pred1'), DF.literal('a', 'en')),
+            ]);
+          });
+
+          it('with out-of-order @id and a node', async() => {
+            const stream = streamifyString(`
+{
+  "http://ex.org/pred1": { "@set": { "@id": "http://ex.org/a", "http://ex.org/pred2": "a" } },
+  "@id": "http://ex.org/myid"
+}`);
+            const output = await arrayifyStream(stream.pipe(parser));
+            expect(output).toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('http://ex.org/myid'), DF.namedNode('http://ex.org/pred1'), DF.namedNode('http://ex.org/a')),
+              DF.quad(DF.namedNode('http://ex.org/a'), DF.namedNode('http://ex.org/pred2'), DF.literal('a')),
+            ]);
+          });
+
+          it('with @id and nodes in an array', async() => {
+            const stream = streamifyString(`
+{
+  "@id": "http://ex.org/myid",
+  "http://ex.org/pred1": [
+    { "@set": { "@id": "http://ex.org/a", "http://ex.org/pred2": "a" } },
+    { "@set": { "http://ex.org/pred2": "b" } }
+  ]
+}`);
+            const output = await arrayifyStream(stream.pipe(parser));
+            expect(output).toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('http://ex.org/myid'), DF.namedNode('http://ex.org/pred1'), DF.namedNode('http://ex.org/a')),
+              DF.quad(DF.namedNode('http://ex.org/a'), DF.namedNode('http://ex.org/pred2'), DF.literal('a')),
+              DF.quad(DF.namedNode('http://ex.org/myid'), DF.namedNode('http://ex.org/pred1'), DF.blankNode('b')),
+              DF.quad(DF.blankNode('b'), DF.namedNode('http://ex.org/pred2'), DF.literal('b')),
+            ]);
+          });
+
+          it('with @id and a node in @reverse', async() => {
+            const stream = streamifyString(`
+{
+  "@id": "http://ex.org/myid",
+  "@reverse": {
+    "http://ex.org/pred1": { "@set": { "@id": "http://ex.org/a", "http://ex.org/pred2": "a" } }
+  }
+}`);
+            const output = await arrayifyStream(stream.pipe(parser));
+            expect(output).toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('http://ex.org/a'), DF.namedNode('http://ex.org/pred1'), DF.namedNode('http://ex.org/myid')),
+              DF.quad(DF.namedNode('http://ex.org/a'), DF.namedNode('http://ex.org/pred2'), DF.literal('a')),
+            ]);
+          });
+
+          it('with @id and a node in @graph', async() => {
+            const stream = streamifyString(`
+{
+  "@id": "http://ex.org/g",
+  "@graph": {
+    "@id": "http://ex.org/myid",
+    "http://ex.org/pred1": { "@set": { "@id": "http://ex.org/a", "http://ex.org/pred2": "a" } }
+  }
+}`);
+            const output = await arrayifyStream(stream.pipe(parser));
+            expect(output).toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('http://ex.org/myid'), DF.namedNode('http://ex.org/pred1'), DF.namedNode('http://ex.org/a'), DF.namedNode('http://ex.org/g')),
+              DF.quad(DF.namedNode('http://ex.org/a'), DF.namedNode('http://ex.org/pred2'), DF.literal('a'), DF.namedNode('http://ex.org/g')),
+            ]);
+          });
+        });
+
         describe('a triple with an anonymous list array', () => {
           it('without @id', async() => {
             const stream = streamifyString(`
@@ -10987,6 +11125,33 @@ describe('JsonLdParser', () => {
         "name": "x"
       }
     ]
+  }
+}`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('http://example.org/child/c1'), DF.namedNode('http://example.org/vocab#name'), DF.literal('x')),
+              DF.quad(DF.namedNode('http://example.org/child/c1'), DF.namedNode('http://www.w3.org/1999/02/22-rdf-syntax-ns#type'), DF.namedNode('http://example.org/vocab#Child')),
+              DF.quad(DF.namedNode('http://example.org/parent/1'), DF.namedNode('http://example.org/vocab#child'), DF.namedNode('http://example.org/child/c1')),
+            ]);
+          });
+
+          it('should handle @base of @id for a node in a single-valued @set', async() => {
+            const stream = streamifyString(`
+{
+  "@context": {
+    "@vocab": "http://example.org/vocab#",
+    "Child": {
+      "@context": {
+        "@base": "http://example.org/child/"
+      }
+    }
+  },
+  "@id": "http://example.org/parent/1",
+  "child": {
+    "@set": {
+      "@type": "Child",
+      "@id": "c1",
+      "name": "x"
+    }
   }
 }`);
             await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([

@@ -961,6 +961,11 @@ describe('Util', () => {
           await expect(util.valueToTerm(context, 'key', { '@set': [ 1, 2 ]}, 0, [])).resolves.toEqual([]);
         });
 
+        it('should return the term of a single value', async() => {
+          await expect(util.valueToTerm(context, 'key', { '@set': 'a' }, 0, [])).resolves
+            .toEqualRdfTermArray([ DF.literal('a') ]);
+        });
+
         it('should error when other entries are present', async() => {
           await expect(util.valueToTerm(context, 'key', { '@set': [ 1, 2 ], a: 'b' }, 0, [])).rejects
             // eslint-disable-next-line max-len

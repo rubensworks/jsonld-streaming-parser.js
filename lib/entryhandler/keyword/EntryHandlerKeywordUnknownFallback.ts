@@ -73,8 +73,8 @@ export class EntryHandlerKeywordUnknownFallback implements IEntryHandler<boolean
     }
     parsingContext.emittedStack[depth] = false;
 
-    // Pass the identifier of a single @list node up one level, like array values do
-    if (key === '@list' && value && typeof value === 'object' && !Array.isArray(value)) {
+    // Pass the identifier of a single @list or @set node up one level, like array values do
+    if ((key === '@list' || key === '@set') && value && typeof value === 'object' && !Array.isArray(value)) {
       parsingContext.shiftStack(depth, 1);
     }
   }
