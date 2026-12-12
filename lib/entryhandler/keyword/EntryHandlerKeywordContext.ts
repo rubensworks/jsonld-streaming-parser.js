@@ -18,12 +18,24 @@ export class EntryHandlerKeywordContext extends EntryHandlerKeyword {
 
   public async handle(
     parsingContext: ParsingContext,
-    _util: Util,
+    util: Util,
     _key: any,
     keys: any[],
     value: any,
     depth: number,
   ): Promise<any> {
+    // Ignore @context inside @nest objects, as these are expanded with the active context of their node
+    const parentDepth = typeof keys[depth - 1] === 'number' ? depth - 2 : depth - 1;
+    if (parentDepth > 0 && await util.unaliasKeyword(
+      keys[parentDepth],
+      <string[]>keys,
+      parentDepth,
+      true,
+      await parsingContext.getContext(keys.slice(0, parentDepth + 1)),
+    ) === '@nest') {
+      return;
+    }
+
     // Error if an out-of-order context was found when support is not enabled.
     if (parsingContext.streamingProfile &&
       (parsingContext.processingStack[depth] ||

@@ -9801,6 +9801,129 @@ describe('JsonLdParser', () => {
           ]);
         });
 
+        it('should ignore a @context inside a @nest object', async() => {
+          const stream = streamifyString(`
+{
+  "@context": {
+    "n": "@nest",
+    "p1": "http://ex.org/p1"
+  },
+  "@id": "http://ex.org/myid",
+  "n": {
+    "@context": { "p1": "http://ex.org/other" },
+    "p1": "V1"
+  }
+}`);
+          await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+            DF.quad(DF.namedNode('http://ex.org/myid'), DF.namedNode('http://ex.org/p1'), DF.literal('V1')),
+          ]);
+        });
+
+        it('should ignore a @context after other entries inside a @nest object', async() => {
+          const stream = streamifyString(`
+{
+  "@context": {
+    "n": "@nest",
+    "p1": "http://ex.org/p1"
+  },
+  "@id": "http://ex.org/myid",
+  "n": {
+    "p1": "V1",
+    "@context": { "p1": "http://ex.org/other" }
+  }
+}`);
+          await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+            DF.quad(DF.namedNode('http://ex.org/myid'), DF.namedNode('http://ex.org/p1'), DF.literal('V1')),
+          ]);
+        });
+
+        it('should ignore an invalid @context inside a @nest object', async() => {
+          const stream = streamifyString(`
+{
+  "@context": {
+    "p1": "http://ex.org/p1"
+  },
+  "@id": "http://ex.org/myid",
+  "@nest": {
+    "@context": 1,
+    "p1": "V1"
+  }
+}`);
+          await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+            DF.quad(DF.namedNode('http://ex.org/myid'), DF.namedNode('http://ex.org/p1'), DF.literal('V1')),
+          ]);
+        });
+
+        it('should ignore @context inside doubly nested @nest objects in arrays', async() => {
+          const stream = streamifyString(`
+{
+  "@context": {
+    "n": "@nest",
+    "p1": "http://ex.org/p1"
+  },
+  "@id": "http://ex.org/myid",
+  "@nest": [
+    {
+      "@context": { "p1": "http://ex.org/other1" },
+      "n": [
+        { "@context": { "p1": "http://ex.org/other2" }, "p1": "V1" },
+        { "p1": "V2" }
+      ]
+    }
+  ]
+}`);
+          await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+            DF.quad(DF.namedNode('http://ex.org/myid'), DF.namedNode('http://ex.org/p1'), DF.literal('V1')),
+            DF.quad(DF.namedNode('http://ex.org/myid'), DF.namedNode('http://ex.org/p1'), DF.literal('V2')),
+          ]);
+        });
+
+        it('should apply a @context inside a node value inside a @nest object', async() => {
+          const stream = streamifyString(`
+{
+  "@context": {
+    "n": "@nest",
+    "p1": "http://ex.org/p1"
+  },
+  "@id": "http://ex.org/myid",
+  "n": {
+    "@context": { "p1": "http://ex.org/other" },
+    "p1": [
+      {
+        "@context": { "p1": "http://ex.org/inner" },
+        "@id": "http://ex.org/myinnerid",
+        "p1": "V1"
+      }
+    ]
+  }
+}`);
+          await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+            DF.quad(DF.namedNode('http://ex.org/myid'), DF.namedNode('http://ex.org/p1'), DF.namedNode('http://ex.org/myinnerid')),
+            DF.quad(DF.namedNode('http://ex.org/myinnerid'), DF.namedNode('http://ex.org/inner'), DF.literal('V1')),
+          ]);
+        });
+
+        it('should ignore a @context inside a @nest object with a type-scoped context', async() => {
+          const stream = streamifyString(`
+{
+  "@context": {
+    "n": "@nest",
+    "p1": "http://ex.org/p1",
+    "Outer": { "@id": "http://ex.org/Outer", "@context": { "p2": "http://ex.org/p2" } }
+  },
+  "@type": "Outer",
+  "@id": "http://ex.org/myid",
+  "n": {
+    "@context": { "p1": "http://ex.org/other" },
+    "p1": "V1"
+  }
+}`);
+          await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+            DF.quad(DF.namedNode('http://ex.org/myid'), DF.namedNode('http://www.w3.org/1999/02/22-rdf-syntax-ns#type'), DF.namedNode('http://ex.org/Outer')),
+            DF.quad(DF.namedNode('http://ex.org/myid'), DF.namedNode('http://ex.org/p1'), DF.literal('V1')),
+          ]);
+        });
+
         it('should error on a string value', async() => {
           const stream = streamifyString(`
 {
