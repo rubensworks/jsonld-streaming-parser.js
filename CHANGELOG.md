@@ -1,6 +1,22 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+<a name="v5.0.4"></a>
+## [v5.0.4](https://github.com/rubensworks/streaming-jsonld-parser.js/compare/v5.0.3...v5.0.4) - 2026-12-12
+
+### Fixed
+* [Fix empty entries in @id and graph container maps (#175)](https://github.com/rubensworks/streaming-jsonld-parser.js/commit/b01bfb454f3bffc4c7133d13909fa9462a71c8fe)
+* [Ignore @context inside @nest objects (#174)](https://github.com/rubensworks/streaming-jsonld-parser.js/commit/66a6588aeb295a635332e2c39d4368e62aa8f493)
+* [Fix empty maps and arrays in container maps (#171)](https://github.com/rubensworks/streaming-jsonld-parser.js/commit/da881860778148b7a5689f143bcbd8458b32925a)
+* [Fix link for a single value @set not being emitted (#173)](https://github.com/rubensworks/streaming-jsonld-parser.js/commit/04e9bc32e5f64b8d6dd420db1de534a1f6f9a55d)
+* [Apply type-scoped contexts to nested properties (#170)](https://github.com/rubensworks/streaming-jsonld-parser.js/commit/4652297c8da9c4962c492e4d293d407b71885947)
+* [Fix embedded contexts being ignored below type-scoped terms (#169)](https://github.com/rubensworks/streaming-jsonld-parser.js/commit/8189374a76d7349031a4cef48697d8327561ba43)
+* [Fix type-scoped @base being ignored for link to object inside array (#167)](https://github.com/rubensworks/streaming-jsonld-parser.js/commit/75c860fa8022ad7a1e28f1c945f909e81a409cec)
+* [Allow annotations on container map entries (#176)](https://github.com/rubensworks/streaming-jsonld-parser.js/commit/26dbdf4d84111f95342ada73b4bd5707a578ffea)
+* [Reject annotations on nodes that are not property values (#172)](https://github.com/rubensworks/streaming-jsonld-parser.js/commit/5cf323eab8211a40997255db1abf2fe9917647b8)
+* [Fix annotations under the @reverse keyword (#168)](https://github.com/rubensworks/streaming-jsonld-parser.js/commit/e675e6130f2064bdc37eb8230d3cbbac61a3af8f)
+* [Emit annotations in the graph of the annotated triple (#166)](https://github.com/rubensworks/streaming-jsonld-parser.js/commit/851d8a1065b3adb55ad7ac07144c0f05124cf29f)
+
 <a name="v5.0.3"></a>
 ## [v5.0.3](https://github.com/rubensworks/streaming-jsonld-parser.js/compare/v1.1.1...v5.0.3) - 2026-12-12
 
