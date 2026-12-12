@@ -142,22 +142,48 @@ so that you can call it for any HTTP response,
 and it will return an appropriate parser
 which may or may not contain a custom header-defined context:
 
-For a WHATWG Fetch response in Node.js, convert its body to a Node readable stream:
+### WHATWG Fetch in Node.js
+
+Convert the response body to a Node.js readable stream before passing it to the parser.
 
 ```javascript
 import { Readable } from 'node:stream';
+import { JsonLdParser } from 'jsonld-streaming-parser';
 
-const myParser = JsonLdParser.fromHttpResponse(
-  'http://example.org/my-file.json', // For example: response.url
-  'application/json', // For example: headers.get('content-type')
-  new Headers({ 'Link': '<my-context.jsonld>; rel=\"http://www.w3.org/ns/json-ld#context\"' }), // Optional: WHATWG Headers
-  {}, // Optional: Any options you want to pass to the parser
-);
-
-if (!response.body) {
-  throw new Error('Expected a response body');
+const response = await fetch('https://example.org/data.jsonld');
+const mediaType = response.headers.get('content-type')?.split(';')[0].trim();
+if (!response.ok || !response.body || !mediaType) {
+  throw new Error('Expected a successful response with a body and a content type');
 }
-const quads = myParser.import(Readable.fromWeb(response.body));
+const parser = JsonLdParser.fromHttpResponse(response.url, mediaType, response.headers);
+const quads = parser.import(Readable.fromWeb(response.body));
+```
+
+### Node.js HTTP client
+
+The `IncomingMessage` passed to the callback is already a Node.js readable stream.
+Use `headersDistinct` to copy the response headers into a WHATWG `Headers` object.
+
+```javascript
+import { get } from 'node:https';
+import { JsonLdParser } from 'jsonld-streaming-parser';
+
+const url = 'https://example.org/data.jsonld';
+get(url, (response) => {
+  const headers = new Headers();
+  for (const [name, values] of Object.entries(response.headersDistinct)) {
+    for (const value of values) {
+      headers.append(name, value);
+    }
+  }
+  const mediaType = headers.get('content-type')?.split(';')[0].trim();
+  if (response.statusCode !== 200 || !mediaType) {
+    response.resume();
+    throw new Error('Expected HTTP 200 and a content type');
+  }
+  const parser = JsonLdParser.fromHttpResponse(url, mediaType, headers);
+  const quads = parser.import(response);
+});
 ```
 
 The `Headers` object must implement the [Headers interface from the WHATWG Fetch API](https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API/Using_Fetch#Headers).
