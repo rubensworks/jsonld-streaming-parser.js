@@ -68,11 +68,7 @@ export class EntryHandlerArrayValue implements IEntryHandler<boolean> {
         // Emit the given objects as list elements
 
         const listContext = await parsingContext.getContext(keys);
-        const nodeKeys = await this.copyNodeContextToArray(parsingContext, <string[]>keys, value);
         const values = await util.valueToTerm(listContext, <string> listRootKey, value, depth, <string[]>keys);
-        if (nodeKeys) {
-          parsingContext.contextTree.removeContext(nodeKeys);
-        }
         for (const object of values) {
           await this.handleListElement(
             parsingContext,
@@ -100,6 +96,7 @@ listRootDepth,
       }
     } else if (parentKey === '@set') {
       // Our value is part of a set, so we just add it to the parent-parent
+      parsingContext.shiftStack(depth - 1, 2);
       await parsingContext.newOnValueJob(keys.slice(0, -2), value, depth - 2, false);
     } else if (parentKey !== undefined && parentKey !== '@type') {
       // Buffer our value using the parent key as predicate
@@ -124,12 +121,13 @@ listRootDepth,
         // Ensure the creation of bnodes for empty nodes
         parsingContext.emittedStack[depth + 1] = true;
 
-        const listContext = await parsingContext.getContext(keys);
-        const nodeKeys = await this.copyNodeContextToArray(parsingContext, <string[]>keys, value);
-        const values = await util.valueToTerm(listContext, <string>parentKey, value, depth, <string[]>keys);
-        if (nodeKeys) {
-          parsingContext.contextTree.removeContext(nodeKeys);
-        }
+        const values = await util.valueToTerm(
+          await parsingContext.getContext(keys),
+          <string>parentKey,
+          value,
+          depth,
+          <string[]>keys,
+        );
 
         for (const object of values) {
           await this.handleListElement(
@@ -159,36 +157,11 @@ depth - 1,
         // Copy the stack values up one level so that the next job can access them.
         parsingContext.shiftStack(depth, 1);
 
-        await this.copyNodeContextToArray(parsingContext, <string[]>keys, value);
-
         // Execute the job one level higher
         await parsingContext.newOnValueJob(keys.slice(0, -1), value, depth - 1, false);
 
         // Remove any defined contexts at this level to avoid it to propagate to the next array element.
         parsingContext.contextTree.removeContext(<string[]>keys.slice(0, -1));
-      }
-    }
-  }
-
-  /**
-   * Copy the node's own context (e.g. type-scoped) to the keys of its array, where valueToTerm resolves its @id.
-   * @return {Promise<string[] | undefined>} The keys the context was copied to, if any.
-   */
-  protected async copyNodeContextToArray(
-    parsingContext: ParsingContext,
-    keys: string[],
-    value: any,
-  ): Promise<string[] | undefined> {
-    // Skip embedded contexts, as valueToTerm already applies those
-    if (value && typeof value === 'object' && !('@context' in value)) {
-      const nodeContext = await parsingContext.contextTree.getContext(keys);
-      if (nodeContext && nodeContext.depth === keys.length) {
-        let arrayKeys = keys.slice(0, -1);
-        while (typeof arrayKeys.at(-1) === 'number') {
-          arrayKeys = arrayKeys.slice(0, -1);
-        }
-        parsingContext.contextTree.setContext(arrayKeys, Promise.resolve(nodeContext.context));
-        return arrayKeys;
       }
     }
   }

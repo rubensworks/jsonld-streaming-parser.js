@@ -46,7 +46,10 @@ export class ContainerHandlerType implements IContainerHandler {
         const entryHasIdentifier = Boolean(parsingContext.idStack[depth + 1]);
 
         // Handle the value of this node, which will also cause the predicate from above to be emitted.
-        if (!entryHasIdentifier) {
+        if (entryHasIdentifier) {
+          // Pass the node's own identifier to the parent
+          parsingContext.idStack[depth] = parsingContext.idStack[depth + 1];
+        } else {
           // Force new (blank node) identifier
           delete parsingContext.idStack[depth];
         }
@@ -81,6 +84,11 @@ export class ContainerHandlerType implements IContainerHandler {
 
       // Flush any pending flush buffers
       await parsingContext.handlePendingContainerFlushBuffers();
+
+      // String entries have no node of their own, so their id must not leak into the next entry
+      if (typeof value === 'string') {
+        delete parsingContext.idStack[depth + 1];
+      }
     }
 
     // Don't emit the predicate owning this container.

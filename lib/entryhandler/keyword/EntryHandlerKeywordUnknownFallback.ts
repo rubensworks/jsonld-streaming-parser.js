@@ -72,5 +72,10 @@ export class EntryHandlerKeywordUnknownFallback implements IEntryHandler<boolean
       parsingContext.emitError(new Error(`Unknown keyword '${key}' with value '${value}'`));
     }
     parsingContext.emittedStack[depth] = false;
+
+    // Pass the identifier of a single @list node up one level, like array values do
+    if (key === '@list' && value && typeof value === 'object' && !Array.isArray(value)) {
+      parsingContext.shiftStack(depth, 1);
+    }
   }
 }

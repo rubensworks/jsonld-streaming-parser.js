@@ -480,8 +480,8 @@ export class Util {
             await this.parsingContext.getContext(keys),
             key,
             listValue,
-            depth - 1,
-            keys.slice(0, -1),
+            depth,
+            keys,
           );
         }
         if ('@reverse' in value && typeof value['@reverse'] === 'boolean') {
@@ -495,15 +495,10 @@ export class Util {
           return graphContainerEntries ? Object.values(graphContainerEntries) : [ this.dataFactory.blankNode() ];
         }
         if ('@id' in value) {
-        // Use deeper context if the value node contains other properties next to @id.
+          // A node with other entries already resolved its @id with its own context, so reuse it
           // eslint-disable-next-line ts/no-unsafe-argument
-          if (Object.keys(value).length > 1) {
-            context = await this.parsingContext.getContext(keys, 0);
-          }
-          // Handle local context in the value
-          if ('@context' in value) {
-            // eslint-disable-next-line ts/no-unsafe-argument
-            context = await this.parsingContext.parseContext(value['@context'], context.getContextRaw());
+          if (Object.keys(value).length > 1 && this.parsingContext.idStack[depth + 1]) {
+            return this.parsingContext.idStack[depth + 1];
           }
 
           if (value['@type'] === '@vocab') {

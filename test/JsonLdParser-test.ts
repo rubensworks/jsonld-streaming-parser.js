@@ -2436,6 +2436,24 @@ describe('JsonLdParser', () => {
               DF.quad(DF.namedNode('http://ex.org/myid'), DF.namedNode('http://ex.org/pred1'), DF.literal('c')),
             ]);
           });
+
+          it('with @id and nodes', async() => {
+            const stream = streamifyString(`
+{
+  "@id": "http://ex.org/myid",
+  "http://ex.org/pred1": { "@set": [
+    { "@id": "http://ex.org/a", "http://ex.org/pred2": "a" },
+    { "http://ex.org/pred2": "b" }
+  ] }
+}`);
+            const output = await arrayifyStream(stream.pipe(parser));
+            expect(output).toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('http://ex.org/myid'), DF.namedNode('http://ex.org/pred1'), DF.namedNode('http://ex.org/a')),
+              DF.quad(DF.namedNode('http://ex.org/a'), DF.namedNode('http://ex.org/pred2'), DF.literal('a')),
+              DF.quad(DF.namedNode('http://ex.org/myid'), DF.namedNode('http://ex.org/pred1'), DF.blankNode('b')),
+              DF.quad(DF.blankNode('b'), DF.namedNode('http://ex.org/pred2'), DF.literal('b')),
+            ]);
+          });
         });
 
         describe('a triple with an anonymous list array', () => {
@@ -3132,6 +3150,44 @@ describe('JsonLdParser', () => {
             const output = await arrayifyStream(stream.pipe(parser));
             expect(output).toBeRdfIsomorphic([
               DF.quad(DF.blankNode('l0'), DF.namedNode(`${Util.RDF}first`), DF.literal('a')),
+              DF.quad(DF.blankNode('l0'), DF.namedNode(`${Util.RDF}rest`), DF.namedNode(`${Util.RDF}nil`)),
+              DF.quad(DF.namedNode('http://ex.org/myid'), DF.namedNode('http://ex.org/pred1'), DF.blankNode('l0')),
+            ]);
+          });
+
+          it('with a node with @id', async() => {
+            const stream = streamifyString(`
+{
+  "@context": {
+    "p": { "@id": "http://ex.org/pred1" },
+    "q": { "@id": "http://ex.org/pred2" }
+  },
+  "@id": "http://ex.org/myid",
+  "p": { "@list": { "@id": "http://ex.org/elem", "q": "a" } }
+}`);
+            const output = await arrayifyStream(stream.pipe(parser));
+            expect(output).toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('http://ex.org/elem'), DF.namedNode('http://ex.org/pred2'), DF.literal('a')),
+              DF.quad(DF.blankNode('l0'), DF.namedNode(`${Util.RDF}first`), DF.namedNode('http://ex.org/elem')),
+              DF.quad(DF.blankNode('l0'), DF.namedNode(`${Util.RDF}rest`), DF.namedNode(`${Util.RDF}nil`)),
+              DF.quad(DF.namedNode('http://ex.org/myid'), DF.namedNode('http://ex.org/pred1'), DF.blankNode('l0')),
+            ]);
+          });
+
+          it('with a node without @id', async() => {
+            const stream = streamifyString(`
+{
+  "@context": {
+    "p": { "@id": "http://ex.org/pred1" },
+    "q": { "@id": "http://ex.org/pred2" }
+  },
+  "@id": "http://ex.org/myid",
+  "p": { "@list": { "q": "a" } }
+}`);
+            const output = await arrayifyStream(stream.pipe(parser));
+            expect(output).toBeRdfIsomorphic([
+              DF.quad(DF.blankNode('b0'), DF.namedNode('http://ex.org/pred2'), DF.literal('a')),
+              DF.quad(DF.blankNode('l0'), DF.namedNode(`${Util.RDF}first`), DF.blankNode('b0')),
               DF.quad(DF.blankNode('l0'), DF.namedNode(`${Util.RDF}rest`), DF.namedNode(`${Util.RDF}nil`)),
               DF.quad(DF.namedNode('http://ex.org/myid'), DF.namedNode('http://ex.org/pred1'), DF.blankNode('l0')),
             ]);
@@ -8276,6 +8332,42 @@ describe('JsonLdParser', () => {
             ]);
           });
 
+          it('with @id and type map with a string value followed by nodes', async() => {
+            const stream = streamifyString(`
+{
+  "@context": {
+    "@base": "http://example.com/entries/",
+    "ex": "http://ex.org/",
+    "p": { "@id": "http://ex.org/pred1", "@container": "@type" },
+    "value": "ex:value"
+  },
+  "@id": "http://ex.org/myid",
+  "p": {
+    "ex:Type1": "value1",
+    "ex:Type2": {
+      "value": "1204"
+    },
+    "ex:Type3": "value3",
+    "ex:Type4": {
+      "@id": "value4",
+      "value": "1539"
+    }
+  }
+}`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('http://ex.org/myid'), DF.namedNode('http://ex.org/pred1'), DF.namedNode('http://example.com/entries/value1')),
+              DF.quad(DF.namedNode('http://example.com/entries/value1'), DF.namedNode('http://www.w3.org/1999/02/22-rdf-syntax-ns#type'), DF.namedNode('http://ex.org/Type1')),
+              DF.quad(DF.namedNode('http://ex.org/myid'), DF.namedNode('http://ex.org/pred1'), DF.blankNode('b0')),
+              DF.quad(DF.blankNode('b0'), DF.namedNode('http://ex.org/value'), DF.literal('1204')),
+              DF.quad(DF.blankNode('b0'), DF.namedNode('http://www.w3.org/1999/02/22-rdf-syntax-ns#type'), DF.namedNode('http://ex.org/Type2')),
+              DF.quad(DF.namedNode('http://ex.org/myid'), DF.namedNode('http://ex.org/pred1'), DF.namedNode('http://example.com/entries/value3')),
+              DF.quad(DF.namedNode('http://example.com/entries/value3'), DF.namedNode('http://www.w3.org/1999/02/22-rdf-syntax-ns#type'), DF.namedNode('http://ex.org/Type3')),
+              DF.quad(DF.namedNode('http://ex.org/myid'), DF.namedNode('http://ex.org/pred1'), DF.namedNode('http://example.com/entries/value4')),
+              DF.quad(DF.namedNode('http://example.com/entries/value4'), DF.namedNode('http://ex.org/value'), DF.literal('1539')),
+              DF.quad(DF.namedNode('http://example.com/entries/value4'), DF.namedNode('http://www.w3.org/1999/02/22-rdf-syntax-ns#type'), DF.namedNode('http://ex.org/Type4')),
+            ]);
+          });
+
           it('with @id and type map with @set', async() => {
             const stream = streamifyString(`
 {
@@ -10868,6 +10960,189 @@ describe('JsonLdParser', () => {
       "name": "x"
     }
   ]
+}`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('http://example.org/child/c1'), DF.namedNode('http://example.org/vocab#name'), DF.literal('x')),
+              DF.quad(DF.namedNode('http://example.org/parent/1'), DF.namedNode('http://example.org/vocab#child'), DF.namedNode('http://example.org/child/c1')),
+            ]);
+          });
+
+          it('should handle @base of @id for a node in a @set', async() => {
+            const stream = streamifyString(`
+{
+  "@context": {
+    "@vocab": "http://example.org/vocab#",
+    "Child": {
+      "@context": {
+        "@base": "http://example.org/child/"
+      }
+    }
+  },
+  "@id": "http://example.org/parent/1",
+  "child": {
+    "@set": [
+      {
+        "@type": "Child",
+        "@id": "c1",
+        "name": "x"
+      }
+    ]
+  }
+}`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('http://example.org/child/c1'), DF.namedNode('http://example.org/vocab#name'), DF.literal('x')),
+              DF.quad(DF.namedNode('http://example.org/child/c1'), DF.namedNode('http://www.w3.org/1999/02/22-rdf-syntax-ns#type'), DF.namedNode('http://example.org/vocab#Child')),
+              DF.quad(DF.namedNode('http://example.org/parent/1'), DF.namedNode('http://example.org/vocab#child'), DF.namedNode('http://example.org/child/c1')),
+            ]);
+          });
+
+          it('should handle @base of @id for a node in a single-valued anonymous @list', async() => {
+            const stream = streamifyString(`
+{
+  "@context": {
+    "@vocab": "http://example.org/vocab#",
+    "Child": {
+      "@context": {
+        "@base": "http://example.org/child/"
+      }
+    }
+  },
+  "@id": "http://example.org/parent/1",
+  "child": {
+    "@list": {
+      "@type": "Child",
+      "@id": "c1",
+      "name": "x"
+    }
+  }
+}`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('http://example.org/child/c1'), DF.namedNode('http://example.org/vocab#name'), DF.literal('x')),
+              DF.quad(DF.namedNode('http://example.org/child/c1'), DF.namedNode('http://www.w3.org/1999/02/22-rdf-syntax-ns#type'), DF.namedNode('http://example.org/vocab#Child')),
+              DF.quad(DF.namedNode('http://example.org/parent/1'), DF.namedNode('http://example.org/vocab#child'), DF.blankNode('l0')),
+              DF.quad(DF.blankNode('l0'), DF.namedNode('http://www.w3.org/1999/02/22-rdf-syntax-ns#first'), DF.namedNode('http://example.org/child/c1')),
+              DF.quad(DF.blankNode('l0'), DF.namedNode('http://www.w3.org/1999/02/22-rdf-syntax-ns#rest'), DF.namedNode('http://www.w3.org/1999/02/22-rdf-syntax-ns#nil')),
+            ]);
+          });
+
+          it('should handle @base of @id for nodes in a @type container', async() => {
+            const stream = streamifyString(`
+{
+  "@context": {
+    "@vocab": "http://example.org/vocab#",
+    "child": { "@container": "@type" },
+    "Child": {
+      "@context": {
+        "@base": "http://example.org/child/"
+      }
+    }
+  },
+  "@id": "http://example.org/parent/1",
+  "child": {
+    "Child": [
+      {
+        "@id": "c1",
+        "name": "x"
+      },
+      {
+        "name": "y"
+      },
+      {
+        "@id": "c2",
+        "name": "z"
+      }
+    ]
+  }
+}`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('http://example.org/child/c1'), DF.namedNode('http://example.org/vocab#name'), DF.literal('x')),
+              DF.quad(DF.namedNode('http://example.org/child/c1'), DF.namedNode('http://www.w3.org/1999/02/22-rdf-syntax-ns#type'), DF.namedNode('http://example.org/vocab#Child')),
+              DF.quad(DF.namedNode('http://example.org/parent/1'), DF.namedNode('http://example.org/vocab#child'), DF.namedNode('http://example.org/child/c1')),
+              DF.quad(DF.blankNode('b0'), DF.namedNode('http://example.org/vocab#name'), DF.literal('y')),
+              DF.quad(DF.blankNode('b0'), DF.namedNode('http://www.w3.org/1999/02/22-rdf-syntax-ns#type'), DF.namedNode('http://example.org/vocab#Child')),
+              DF.quad(DF.namedNode('http://example.org/parent/1'), DF.namedNode('http://example.org/vocab#child'), DF.blankNode('b0')),
+              DF.quad(DF.namedNode('http://example.org/child/c2'), DF.namedNode('http://example.org/vocab#name'), DF.literal('z')),
+              DF.quad(DF.namedNode('http://example.org/child/c2'), DF.namedNode('http://www.w3.org/1999/02/22-rdf-syntax-ns#type'), DF.namedNode('http://example.org/vocab#Child')),
+              DF.quad(DF.namedNode('http://example.org/parent/1'), DF.namedNode('http://example.org/vocab#child'), DF.namedNode('http://example.org/child/c2')),
+            ]);
+          });
+
+          it('should handle @base of @id for nodes in an @index container', async() => {
+            const stream = streamifyString(`
+{
+  "@context": {
+    "@vocab": "http://example.org/vocab#",
+    "child": { "@container": "@index" },
+    "Child": {
+      "@context": {
+        "@base": "http://example.org/child/"
+      }
+    }
+  },
+  "@id": "http://example.org/parent/1",
+  "child": {
+    "i1": {
+      "name": "y"
+    },
+    "i2": {
+      "@type": "Child",
+      "@id": "c1",
+      "name": "x"
+    }
+  }
+}`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(DF.blankNode('b0'), DF.namedNode('http://example.org/vocab#name'), DF.literal('y')),
+              DF.quad(DF.namedNode('http://example.org/parent/1'), DF.namedNode('http://example.org/vocab#child'), DF.blankNode('b0')),
+              DF.quad(DF.namedNode('http://example.org/child/c1'), DF.namedNode('http://example.org/vocab#name'), DF.literal('x')),
+              DF.quad(DF.namedNode('http://example.org/child/c1'), DF.namedNode('http://www.w3.org/1999/02/22-rdf-syntax-ns#type'), DF.namedNode('http://example.org/vocab#Child')),
+              DF.quad(DF.namedNode('http://example.org/parent/1'), DF.namedNode('http://example.org/vocab#child'), DF.namedNode('http://example.org/child/c1')),
+            ]);
+          });
+
+          it('should handle @base of @id for a node with an embedded context', async() => {
+            const stream = streamifyString(`
+{
+  "@context": {
+    "@vocab": "http://example.org/vocab#",
+    "Child": {
+      "@context": {
+        "@base": "http://example.org/child/"
+      }
+    }
+  },
+  "@id": "http://example.org/parent/1",
+  "child": {
+    "@context": {
+      "@base": "http://example.org/embedded/"
+    },
+    "@type": "Child",
+    "@id": "c1",
+    "name": "x"
+  }
+}`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('http://example.org/child/c1'), DF.namedNode('http://example.org/vocab#name'), DF.literal('x')),
+              DF.quad(DF.namedNode('http://example.org/child/c1'), DF.namedNode('http://www.w3.org/1999/02/22-rdf-syntax-ns#type'), DF.namedNode('http://example.org/vocab#Child')),
+              DF.quad(DF.namedNode('http://example.org/parent/1'), DF.namedNode('http://example.org/vocab#child'), DF.namedNode('http://example.org/child/c1')),
+            ]);
+          });
+
+          it('should handle a relative @base of @id in an embedded context for a node', async() => {
+            parser = new JsonLdParser({ dataFactory: DF, streamingProfile, baseIRI: 'http://example.org/' });
+            const stream = streamifyString(`
+{
+  "@context": {
+    "@vocab": "http://example.org/vocab#"
+  },
+  "@id": "http://example.org/parent/1",
+  "child": {
+    "@context": {
+      "@base": "child/"
+    },
+    "@id": "c1",
+    "name": "x"
+  }
 }`);
             await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
               DF.quad(DF.namedNode('http://example.org/child/c1'), DF.namedNode('http://example.org/vocab#name'), DF.literal('x')),
