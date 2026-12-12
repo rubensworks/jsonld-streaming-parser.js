@@ -2,6 +2,7 @@ import type * as RDF from '@rdfjs/types';
 import { ERROR_CODES, ErrorCoded } from 'jsonld-context-parser';
 import type { ParsingContext } from '../ParsingContext';
 import { Util } from '../Util';
+import { EntryHandlerContainer } from './EntryHandlerContainer';
 import type { IEntryHandler } from './IEntryHandler';
 
 /**
@@ -114,7 +115,8 @@ listRootDepth,
       // Check if the predicate is marked as an @list in the context
       const parentContext = await parsingContext.getContext(keys.slice(0, -1));
       // eslint-disable-next-line ts/no-unsafe-argument
-      if ('@list' in Util.getContextValueContainer(parentContext, parentKey)) {
+      const parentContainers = Util.getContextValueContainer(parentContext, parentKey);
+      if ('@list' in parentContainers) {
         // Our value is part of an array
         // Emit the given objects as list elements
         // Ensure the creation of bnodes for empty nodes
@@ -157,7 +159,11 @@ depth - 1,
         parsingContext.shiftStack(depth, 1);
 
         // Execute the job one level higher
+        // Array elements of @graph-@id and @graph-@index containers are plain nodes, not graph maps
+        parsingContext.graphMapArrayValueStack[depth - 1] =
+          EntryHandlerContainer.isComplexGraphContainer(parentContainers);
         await parsingContext.newOnValueJob(keys.slice(0, -1), value, depth - 1, false);
+        delete parsingContext.graphMapArrayValueStack[depth - 1];
 
         // Remove any defined contexts at this level to avoid it to propagate to the next array element.
         parsingContext.contextTree.removeContext(<string[]>keys.slice(0, -1));
