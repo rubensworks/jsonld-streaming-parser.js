@@ -499,6 +499,11 @@ export class ParsingContext {
       ];
       delete this.annotationsBuffer[depth + depthOffset - 1];
     }
+    // Annotations on the node itself remain here if a container postponed its flush
+    if (this.annotationsBuffer[depth + depthOffset]) {
+      this.getAnnotationsBufferSafe(depth).push(...this.annotationsBuffer[depth + depthOffset]);
+      delete this.annotationsBuffer[depth + depthOffset];
+    }
 
     // TODO: also do the same for other stacks
   }

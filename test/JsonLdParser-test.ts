@@ -11649,6 +11649,236 @@ describe('JsonLdParser', () => {
         });
 
         describe('annotation object', () => {
+          it('on node in an @index container', async() => {
+            const stream = streamifyString(`
+{
+  "@context": { "ex:prop": { "@container": "@index" } },
+  "@id": "ex:s",
+  "ex:prop": {
+    "i1": {
+      "@id": "ex:o",
+      "@annotation": { "ex:annotation": "valueAnnotated" }
+    }
+  }
+}
+`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:prop'), DF.namedNode('ex:o')),
+              DF.quad(
+                DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:prop'), DF.namedNode('ex:o')),
+                DF.namedNode('ex:annotation'),
+                DF.literal('valueAnnotated'),
+              ),
+            ]);
+          });
+
+          it('on blank node with property in an @index container', async() => {
+            const stream = streamifyString(`
+{
+  "@context": { "ex:prop": { "@container": "@index" } },
+  "@id": "ex:s",
+  "ex:prop": {
+    "i1": {
+      "ex:p": "v",
+      "@annotation": { "ex:annotation": "valueAnnotated" }
+    }
+  }
+}
+`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:prop'), DF.blankNode('b0')),
+              DF.quad(DF.blankNode('b0'), DF.namedNode('ex:p'), DF.literal('v')),
+              DF.quad(
+                DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:prop'), DF.blankNode('b0')),
+                DF.namedNode('ex:annotation'),
+                DF.literal('valueAnnotated'),
+              ),
+            ]);
+          });
+
+          it('on nodes in an array in an @index container', async() => {
+            const stream = streamifyString(`
+{
+  "@context": { "ex:prop": { "@container": "@index" } },
+  "@id": "ex:s",
+  "ex:prop": {
+    "i1": [
+      { "@id": "ex:o1", "@annotation": { "ex:annotation": "valueAnnotated1" } },
+      { "@id": "ex:o2", "@annotation": { "ex:annotation": "valueAnnotated2" } }
+    ]
+  }
+}
+`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:prop'), DF.namedNode('ex:o1')),
+              DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:prop'), DF.namedNode('ex:o2')),
+              DF.quad(
+                DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:prop'), DF.namedNode('ex:o1')),
+                DF.namedNode('ex:annotation'),
+                DF.literal('valueAnnotated1'),
+              ),
+              DF.quad(
+                DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:prop'), DF.namedNode('ex:o2')),
+                DF.namedNode('ex:annotation'),
+                DF.literal('valueAnnotated2'),
+              ),
+            ]);
+          });
+
+          it('on node with nested annotation in an @index container', async() => {
+            const stream = streamifyString(`
+{
+  "@context": { "ex:prop": { "@container": "@index" } },
+  "@id": "ex:s",
+  "ex:prop": {
+    "i1": {
+      "@id": "ex:o",
+      "@annotation": {
+        "ex:annotation": {
+          "@id": "ex:a",
+          "@annotation": { "ex:annotation2": "valueAnnotated" }
+        }
+      }
+    }
+  }
+}
+`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:prop'), DF.namedNode('ex:o')),
+              DF.quad(
+                DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:prop'), DF.namedNode('ex:o')),
+                DF.namedNode('ex:annotation'),
+                DF.namedNode('ex:a'),
+              ),
+              DF.quad(
+                DF.quad(
+                  DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:prop'), DF.namedNode('ex:o')),
+                  DF.namedNode('ex:annotation'),
+                  DF.namedNode('ex:a'),
+                ),
+                DF.namedNode('ex:annotation2'),
+                DF.literal('valueAnnotated'),
+              ),
+            ]);
+          });
+
+          it('on @value in an @index container', async() => {
+            const stream = streamifyString(`
+{
+  "@context": { "ex:prop": { "@container": "@index" } },
+  "@id": "ex:s",
+  "ex:prop": {
+    "i1": { "@value": "v", "@annotation": { "ex:annotation": "valueAnnotated" } }
+  }
+}
+`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:prop'), DF.literal('v')),
+              DF.quad(
+                DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:prop'), DF.literal('v')),
+                DF.namedNode('ex:annotation'),
+                DF.literal('valueAnnotated'),
+              ),
+            ]);
+          });
+
+          it('on node in an @index container of a nested node', async() => {
+            const stream = streamifyString(`
+{
+  "@context": { "ex:prop": { "@container": "@index" } },
+  "@id": "ex:s",
+  "ex:p": {
+    "@id": "ex:m",
+    "ex:prop": {
+      "i1": { "@id": "ex:o", "@annotation": { "ex:annotation": "valueAnnotated" } }
+    }
+  }
+}
+`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:p'), DF.namedNode('ex:m')),
+              DF.quad(DF.namedNode('ex:m'), DF.namedNode('ex:prop'), DF.namedNode('ex:o')),
+              DF.quad(
+                DF.quad(DF.namedNode('ex:m'), DF.namedNode('ex:prop'), DF.namedNode('ex:o')),
+                DF.namedNode('ex:annotation'),
+                DF.literal('valueAnnotated'),
+              ),
+            ]);
+          });
+
+          it('on node in a property-based @index container', async() => {
+            const stream = streamifyString(`
+{
+  "@context": { "ex:prop": { "@container": "@index", "@index": "ex:index" } },
+  "@id": "ex:s",
+  "ex:prop": {
+    "i1": { "@id": "ex:o", "@annotation": { "ex:annotation": "valueAnnotated" } }
+  }
+}
+`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:prop'), DF.namedNode('ex:o')),
+              DF.quad(DF.namedNode('ex:o'), DF.namedNode('ex:index'), DF.literal('i1')),
+              DF.quad(
+                DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:prop'), DF.namedNode('ex:o')),
+                DF.namedNode('ex:annotation'),
+                DF.literal('valueAnnotated'),
+              ),
+            ]);
+          });
+
+          it('on node with property in an @id container', async() => {
+            const stream = streamifyString(`
+{
+  "@context": { "ex:prop": { "@container": "@id" } },
+  "@id": "ex:s",
+  "ex:prop": {
+    "ex:o": { "ex:p": "v", "@annotation": { "ex:annotation": "valueAnnotated" } }
+  }
+}
+`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:prop'), DF.namedNode('ex:o')),
+              DF.quad(DF.namedNode('ex:o'), DF.namedNode('ex:p'), DF.literal('v')),
+              DF.quad(
+                DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:prop'), DF.namedNode('ex:o')),
+                DF.namedNode('ex:annotation'),
+                DF.literal('valueAnnotated'),
+              ),
+            ]);
+          });
+
+          it('on nodes in an array in a @type container', async() => {
+            const stream = streamifyString(`
+{
+  "@context": { "ex:prop": { "@container": "@type" } },
+  "@id": "ex:s",
+  "ex:prop": {
+    "ex:T": [
+      { "@id": "ex:o1", "@annotation": { "ex:annotation": "valueAnnotated1" } },
+      { "@id": "ex:o2", "@annotation": { "ex:annotation": "valueAnnotated2" } }
+    ]
+  }
+}
+`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:prop'), DF.namedNode('ex:o1')),
+              DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:prop'), DF.namedNode('ex:o2')),
+              DF.quad(DF.namedNode('ex:o1'), DF.namedNode('http://www.w3.org/1999/02/22-rdf-syntax-ns#type'), DF.namedNode('ex:T')),
+              DF.quad(DF.namedNode('ex:o2'), DF.namedNode('http://www.w3.org/1999/02/22-rdf-syntax-ns#type'), DF.namedNode('ex:T')),
+              DF.quad(
+                DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:prop'), DF.namedNode('ex:o1')),
+                DF.namedNode('ex:annotation'),
+                DF.literal('valueAnnotated1'),
+              ),
+              DF.quad(
+                DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:prop'), DF.namedNode('ex:o2')),
+                DF.namedNode('ex:annotation'),
+                DF.literal('valueAnnotated2'),
+              ),
+            ]);
+          });
+
           it('on nested node', async() => {
             const stream = streamifyString(`
 {
