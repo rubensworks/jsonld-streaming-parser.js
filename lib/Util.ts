@@ -46,9 +46,8 @@ export class Util {
   }
 
   /**
-   * Get the blank node for a blank node label (without '_:') from the document.
-   * The same label always gives the same blank node within this parser,
-   * but the node itself is labeled by the data factory.
+   * Get a unique blank node for the given label.
+   * The same blank node will be returned for the same label later in this same parser.
    * @param {string} label A blank node label.
    * @return {RDF.BlankNode} A blank node.
    */
