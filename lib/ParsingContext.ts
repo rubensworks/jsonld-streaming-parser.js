@@ -78,6 +78,7 @@ export class ParsingContext {
     object: RDF.Term;
     reverse: boolean;
     isEmbedded: boolean;
+    annotations?: AnnotationsBufferEntry[];
   }[][];
 
   // Quads that don't know their graph @id yet.
@@ -401,6 +402,7 @@ export class ParsingContext {
     object: RDF.Term;
     reverse: boolean;
     isEmbedded: boolean;
+    annotations?: AnnotationsBufferEntry[];
   }[] {
     let buffer = this.unidentifiedValuesBuffer[depth];
     if (!buffer) {

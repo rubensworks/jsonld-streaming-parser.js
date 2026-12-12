@@ -345,8 +345,7 @@ export class JsonLdParser extends Transform implements RDF.Sink<EventEmitter, RD
     }
 
     // Flush values at this level
-    const valueBuffer: { predicate: RDF.Term; object: RDF.Term; reverse: boolean; isEmbedded: boolean }[] =
-      this.parsingContext.unidentifiedValuesBuffer[depth];
+    const valueBuffer = this.parsingContext.unidentifiedValuesBuffer[depth];
     if (valueBuffer) {
       for (const subject of subjects) {
         const depthOffsetGraph = await this.util.getDepthOffsetGraph(depth, keys);
@@ -366,6 +365,7 @@ export class JsonLdParser extends Transform implements RDF.Sink<EventEmitter, RD
                 graph,
                 bufferedValue.reverse,
                 bufferedValue.isEmbedded,
+                bufferedValue.annotations,
               );
             }
           }
@@ -375,15 +375,13 @@ export class JsonLdParser extends Transform implements RDF.Sink<EventEmitter, RD
             depth - await this.util.getDepthOffsetGraph(depth, keys) - 1,
           );
           for (const bufferedValue of valueBuffer) {
-            const annotations = this.parsingContext.annotationsBuffer[depth];
-            delete this.parsingContext.annotationsBuffer[depth];
             if (bufferedValue.reverse) {
               subGraphBuffer.push({
                 object: subject,
                 predicate: bufferedValue.predicate,
                 subject: bufferedValue.object,
                 isEmbedded: bufferedValue.isEmbedded,
-                annotations,
+                annotations: bufferedValue.annotations,
               });
             } else {
               subGraphBuffer.push({
@@ -391,7 +389,7 @@ export class JsonLdParser extends Transform implements RDF.Sink<EventEmitter, RD
                 predicate: bufferedValue.predicate,
                 subject,
                 isEmbedded: bufferedValue.isEmbedded,
-                annotations,
+                annotations: bufferedValue.annotations,
               });
             }
           }

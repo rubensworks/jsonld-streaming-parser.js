@@ -12331,6 +12331,252 @@ describe('JsonLdParser', () => {
             ]);
           });
 
+          it('on multiple nested nodes with @id after the properties', async() => {
+            const stream = streamifyString(`
+{
+  "ex:a": {
+    "@id": "ex:x",
+    "@annotation": { "ex:n": "1" }
+  },
+  "ex:b": { "@id": "ex:y" },
+  "ex:c": {
+    "@id": "ex:z",
+    "@annotation": { "ex:n": "3" }
+  },
+  "@id": "ex:s"
+}
+`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:a'), DF.namedNode('ex:x')),
+              DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:b'), DF.namedNode('ex:y')),
+              DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:c'), DF.namedNode('ex:z')),
+              DF.quad(
+                DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:a'), DF.namedNode('ex:x')),
+                DF.namedNode('ex:n'),
+                DF.literal('1'),
+              ),
+              DF.quad(
+                DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:c'), DF.namedNode('ex:z')),
+                DF.namedNode('ex:n'),
+                DF.literal('3'),
+              ),
+            ]);
+          });
+
+          it('on multiple array values with @id after the property', async() => {
+            const stream = streamifyString(`
+{
+  "ex:a": [
+    {
+      "@id": "ex:x",
+      "@annotation": { "ex:n": "1" }
+    },
+    { "@id": "ex:y" },
+    {
+      "@id": "ex:z",
+      "@annotation": { "ex:n": "3" }
+    }
+  ],
+  "@id": "ex:s"
+}
+`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:a'), DF.namedNode('ex:x')),
+              DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:a'), DF.namedNode('ex:y')),
+              DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:a'), DF.namedNode('ex:z')),
+              DF.quad(
+                DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:a'), DF.namedNode('ex:x')),
+                DF.namedNode('ex:n'),
+                DF.literal('1'),
+              ),
+              DF.quad(
+                DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:a'), DF.namedNode('ex:z')),
+                DF.namedNode('ex:n'),
+                DF.literal('3'),
+              ),
+            ]);
+          });
+
+          it('on multiple @value objects with @id after the properties', async() => {
+            const stream = streamifyString(`
+{
+  "ex:a": {
+    "@value": "va",
+    "@annotation": { "ex:n": "1" }
+  },
+  "ex:b": "vb",
+  "ex:c": {
+    "@value": "vc",
+    "@annotation": { "ex:n": "3" }
+  },
+  "@id": "ex:s"
+}
+`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:a'), DF.literal('va')),
+              DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:b'), DF.literal('vb')),
+              DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:c'), DF.literal('vc')),
+              DF.quad(
+                DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:a'), DF.literal('va')),
+                DF.namedNode('ex:n'),
+                DF.literal('1'),
+              ),
+              DF.quad(
+                DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:c'), DF.literal('vc')),
+                DF.namedNode('ex:n'),
+                DF.literal('3'),
+              ),
+            ]);
+          });
+
+          it('on multiple nested nodes with @reverse and @id after the properties', async() => {
+            const stream = streamifyString(`
+{
+  "@context": {
+    "rev": { "@reverse": "ex:rev" },
+    "by": { "@reverse": "ex:by", "@type": "@id" }
+  },
+  "rev": {
+    "@id": "ex:x",
+    "@annotation": { "ex:n": "1" }
+  },
+  "ex:b": {
+    "@id": "ex:y",
+    "@annotation": { "by": "ex:c" }
+  },
+  "@id": "ex:s"
+}
+`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('ex:x'), DF.namedNode('ex:rev'), DF.namedNode('ex:s')),
+              DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:b'), DF.namedNode('ex:y')),
+              DF.quad(
+                DF.quad(DF.namedNode('ex:x'), DF.namedNode('ex:rev'), DF.namedNode('ex:s')),
+                DF.namedNode('ex:n'),
+                DF.literal('1'),
+              ),
+              DF.quad(
+                DF.namedNode('ex:c'),
+                DF.namedNode('ex:by'),
+                DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:b'), DF.namedNode('ex:y')),
+              ),
+            ]);
+          });
+
+          it('on multiple nested nodes with nested annotations and @id after the properties', async() => {
+            const stream = streamifyString(`
+{
+  "ex:a": {
+    "@id": "ex:x",
+    "@annotation": {
+      "ex:r": {
+        "@id": "ex:r1",
+        "@annotation": { "ex:n": "1" }
+      }
+    }
+  },
+  "ex:b": {
+    "@id": "ex:y",
+    "@annotation": { "ex:n": "2" }
+  },
+  "@id": "ex:s"
+}
+`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:a'), DF.namedNode('ex:x')),
+              DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:b'), DF.namedNode('ex:y')),
+              DF.quad(
+                DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:a'), DF.namedNode('ex:x')),
+                DF.namedNode('ex:r'),
+                DF.namedNode('ex:r1'),
+              ),
+              DF.quad(
+                DF.quad(
+                  DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:a'), DF.namedNode('ex:x')),
+                  DF.namedNode('ex:r'),
+                  DF.namedNode('ex:r1'),
+                ),
+                DF.namedNode('ex:n'),
+                DF.literal('1'),
+              ),
+              DF.quad(
+                DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:b'), DF.namedNode('ex:y')),
+                DF.namedNode('ex:n'),
+                DF.literal('2'),
+              ),
+            ]);
+          });
+
+          it('on multiple nested nodes inside @graph with @id before @graph and subject @id last', async() => {
+            const stream = streamifyString(`
+{
+  "@id": "ex:g",
+  "@graph": {
+    "ex:a": {
+      "@id": "ex:x",
+      "@annotation": { "ex:n": "1" }
+    },
+    "ex:b": {
+      "@id": "ex:y",
+      "@annotation": { "ex:n": "2" }
+    },
+    "@id": "ex:s"
+  }
+}
+`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:a'), DF.namedNode('ex:x'), DF.namedNode('ex:g')),
+              DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:b'), DF.namedNode('ex:y'), DF.namedNode('ex:g')),
+              DF.quad(
+                DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:a'), DF.namedNode('ex:x')),
+                DF.namedNode('ex:n'),
+                DF.literal('1'),
+                DF.namedNode('ex:g'),
+              ),
+              DF.quad(
+                DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:b'), DF.namedNode('ex:y')),
+                DF.namedNode('ex:n'),
+                DF.literal('2'),
+                DF.namedNode('ex:g'),
+              ),
+            ]);
+          });
+
+          it('on multiple nested nodes inside @graph with @id after @graph and subject @id last', async() => {
+            const stream = streamifyString(`
+{
+  "@graph": {
+    "ex:a": {
+      "@id": "ex:x",
+      "@annotation": { "ex:n": "1" }
+    },
+    "ex:b": {
+      "@id": "ex:y",
+      "@annotation": { "ex:n": "2" }
+    },
+    "@id": "ex:s"
+  },
+  "@id": "ex:g"
+}
+`);
+            await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+              DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:a'), DF.namedNode('ex:x'), DF.namedNode('ex:g')),
+              DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:b'), DF.namedNode('ex:y'), DF.namedNode('ex:g')),
+              DF.quad(
+                DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:a'), DF.namedNode('ex:x')),
+                DF.namedNode('ex:n'),
+                DF.literal('1'),
+                DF.namedNode('ex:g'),
+              ),
+              DF.quad(
+                DF.quad(DF.namedNode('ex:s'), DF.namedNode('ex:b'), DF.namedNode('ex:y')),
+                DF.namedNode('ex:n'),
+                DF.literal('2'),
+                DF.namedNode('ex:g'),
+              ),
+            ]);
+          });
+
           it('an invalid top-level @annotation', async() => {
             const stream = streamifyString(`
 {

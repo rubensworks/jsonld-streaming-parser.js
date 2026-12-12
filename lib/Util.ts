@@ -1084,6 +1084,7 @@ export class Util {
    * @param graph G
    * @param reverse If a reverse property is active.
    * @param isEmbedded If we're in an embedded node.
+   * @param annotations The annotations on this quad.
    */
   public emitQuadChecked(
     depth: number,
@@ -1093,6 +1094,7 @@ export class Util {
     graph: RDF.Term,
     reverse: boolean,
     isEmbedded: boolean,
+    annotations?: AnnotationsBufferEntry[],
   ): void {
     // Create a quad
     let quad: RDF.BaseQuad;
@@ -1120,13 +1122,9 @@ export class Util {
       this.parsingContext.emitQuad(depth, quad);
     }
 
-    // Flush annotations
-    const annotationsBuffer = this.parsingContext.annotationsBuffer[depth];
-    if (annotationsBuffer) {
-      for (const annotation of annotationsBuffer) {
-        this.emitAnnotation(depth, quad, annotation);
-      }
-      delete this.parsingContext.annotationsBuffer[depth];
+    // Emit annotations
+    for (const annotation of annotations ?? []) {
+      this.emitAnnotation(depth, quad, annotation);
     }
   }
 
