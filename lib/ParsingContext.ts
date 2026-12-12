@@ -280,6 +280,7 @@ export class ParsingContext {
    */
   public async getContextPropagationAware(keys: string[]):
   Promise<{ context: JsonLdContextNormalized; depth: number }> {
+    const originalKeys = keys;
     const originalDepth = keys.length;
     let contextData: { context: JsonLdContextNormalized; depth: number } | null = null;
     let hasApplicablePropertyScopedContext: boolean;
@@ -317,8 +318,8 @@ export class ParsingContext {
       contextData.depth > 0 &&
       // Stop loop if propagation is true
       contextData.context.getContextRaw()['@propagate'] === false &&
-      // Stop loop if requesting exact depth of non-propagating
-      contextData.depth !== originalDepth &&
+      // Stop loop if requesting exact depth of non-propagating, or a nested property at that depth
+      !ParsingContext.isNestPath(originalKeys, contextData.depth, contextData.context) &&
       !hasApplicablePropertyScopedContext
     );
 
@@ -331,6 +332,29 @@ export class ParsingContext {
     }
 
     return contextData;
+  }
+
+  /**
+   * Check if all keys starting from the given depth are @nest keys or array indexes.
+   * If so, the path refers to the node at the given depth, as nested properties belong to that node.
+   * @param keys The path of keys.
+   * @param depth The depth of a node.
+   * @param context The context of the node at the given depth.
+   * @return {boolean} If the path refers to the node at the given depth.
+   */
+  public static isNestPath(keys: any[], depth: number, context: JsonLdContextNormalized): boolean {
+    for (let i = depth; i < keys.length; i++) {
+      // eslint-disable-next-line ts/no-unsafe-assignment
+      const key = keys[i];
+      if (typeof key !== 'number' && key !== '@nest') {
+        // eslint-disable-next-line ts/no-unsafe-assignment
+        const entry = context.getContextRaw()[key];
+        if (entry !== '@nest' && (!entry || entry['@id'] !== '@nest')) {
+          return false;
+        }
+      }
+    }
+    return true;
   }
 
   /**

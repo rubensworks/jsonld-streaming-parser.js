@@ -9801,6 +9801,77 @@ describe('JsonLdParser', () => {
           ]);
         });
 
+        it('with a property from a type-scoped context', async() => {
+          const stream = streamifyString(`
+{
+  "@context": {
+    "n": "@nest",
+    "Outer": { "@id": "http://ex.org/Outer", "@context": { "nested": "http://ex.org/nested" } }
+  },
+  "@type": "Outer",
+  "@id": "http://ex.org/outer",
+  "n": { "nested": { "@id": "http://ex.org/inner", "http://ex.org/foo": "bar" } }
+}`);
+          await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+            DF.quad(DF.namedNode('http://ex.org/outer'), DF.namedNode('http://www.w3.org/1999/02/22-rdf-syntax-ns#type'), DF.namedNode('http://ex.org/Outer')),
+            DF.quad(DF.namedNode('http://ex.org/outer'), DF.namedNode('http://ex.org/nested'), DF.namedNode('http://ex.org/inner')),
+            DF.quad(DF.namedNode('http://ex.org/inner'), DF.namedNode('http://ex.org/foo'), DF.literal('bar')),
+          ]);
+        });
+
+        it('doubly nested in arrays, with a property from a type-scoped context', async() => {
+          const stream = streamifyString(`
+{
+  "@context": {
+    "n": "@nest",
+    "Outer": { "@id": "http://ex.org/Outer", "@context": { "nested": "http://ex.org/nested" } }
+  },
+  "@type": "Outer",
+  "@id": "http://ex.org/outer",
+  "@nest": [ { "n": [ { "nested": "V1" } ] } ]
+}`);
+          await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+            DF.quad(DF.namedNode('http://ex.org/outer'), DF.namedNode('http://www.w3.org/1999/02/22-rdf-syntax-ns#type'), DF.namedNode('http://ex.org/Outer')),
+            DF.quad(DF.namedNode('http://ex.org/outer'), DF.namedNode('http://ex.org/nested'), DF.literal('V1')),
+          ]);
+        });
+
+        it('with a property and nest alias from a type-scoped context', async() => {
+          const stream = streamifyString(`
+{
+  "@context": {
+    "Outer": {
+      "@id": "http://ex.org/Outer",
+      "@context": { "n": { "@id": "@nest" }, "nested": "http://ex.org/nested" }
+    }
+  },
+  "@type": "Outer",
+  "@id": "http://ex.org/outer",
+  "n": { "nested": "V1" }
+}`);
+          await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+            DF.quad(DF.namedNode('http://ex.org/outer'), DF.namedNode('http://www.w3.org/1999/02/22-rdf-syntax-ns#type'), DF.namedNode('http://ex.org/Outer')),
+            DF.quad(DF.namedNode('http://ex.org/outer'), DF.namedNode('http://ex.org/nested'), DF.literal('V1')),
+          ]);
+        });
+
+        it('should not propagate a type-scoped context into a node inside @nest', async() => {
+          const stream = streamifyString(`
+{
+  "@context": {
+    "n": "@nest",
+    "Outer": { "@id": "http://ex.org/Outer", "@context": { "nested": "http://ex.org/nested" } }
+  },
+  "@type": "Outer",
+  "@id": "http://ex.org/outer",
+  "n": { "nested": { "@id": "http://ex.org/inner", "nested": "V1", "n": { "nested": "V2" } } }
+}`);
+          await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+            DF.quad(DF.namedNode('http://ex.org/outer'), DF.namedNode('http://www.w3.org/1999/02/22-rdf-syntax-ns#type'), DF.namedNode('http://ex.org/Outer')),
+            DF.quad(DF.namedNode('http://ex.org/outer'), DF.namedNode('http://ex.org/nested'), DF.namedNode('http://ex.org/inner')),
+          ]);
+        });
+
         it('should error on a string value', async() => {
           const stream = streamifyString(`
 {
