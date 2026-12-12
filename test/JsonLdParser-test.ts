@@ -300,6 +300,66 @@ describe('JsonLdParser', () => {
     });
   });
 
+  describe('for blank node labels in the document', () => {
+    it('should not copy a label into the output, so it cannot become several quads', async() => {
+      const parser = new JsonLdParser({ strictValues: true });
+      const label = 'b . <http://victim.example/alice> <http://xmlns.com/foaf/0.1/knows> ' +
+        '<http://attacker.example/mallory> . <http://example.org/s> <http://example.org/p> _:c';
+      const stream = streamifyString(JSON.stringify({
+        '@id': 'http://example.org/s',
+        'http://example.org/p': { '@id': `_:${label}` },
+      }));
+      const quads: RDF.BaseQuad[] = await arrayifyStream(stream.pipe(parser));
+      expect(quads).toHaveLength(1);
+      expect(quads[0].object.termType).toBe('BlankNode');
+      expect(quads[0].object.value).not.toBe(label);
+      expect(quads[0].object.value).toMatch(/^[\w-]+$/u);
+    });
+
+    it('should map one label to one blank node in every position, and different labels to different nodes', async() => {
+      const parser = new JsonLdParser({ produceGeneralizedRdf: true });
+      const stream = streamifyString(`
+{
+  "@id": "_:a",
+  "@type": "_:a",
+  "_:a": { "@id": "_:b" },
+  "http://ex.org/p": [{ "@id": "_:a" }, { "@id": "_:b" }]
+}`);
+      const quads: RDF.BaseQuad[] = await arrayifyStream(stream.pipe(parser));
+      const a = quads.find(quad => quad.predicate.value === `${Util.RDF}type`)!.subject;
+      const b = quads.find(quad => quad.predicate.termType === 'BlankNode')!.object;
+      expect(a.termType).toBe('BlankNode');
+      expect(b.termType).toBe('BlankNode');
+      expect(a.equals(b)).toBe(false);
+      expect(quads).toBeRdfIsomorphic([
+        DF.quad(<any> a, DF.namedNode(`${Util.RDF}type`), <any> a),
+        DF.quad(<any> a, <any> a, <any> b),
+        DF.quad(<any> a, DF.namedNode('http://ex.org/p'), <any> a),
+        DF.quad(<any> a, DF.namedNode('http://ex.org/p'), <any> b),
+      ]);
+    });
+
+    it('should not mix up labels with the blank nodes a custom data factory generates', async() => {
+      // The data factory labels new blank nodes b0, b1, ..., like the document's own _:b1.
+      const parser = new JsonLdParser({ dataFactory: new DataFactory<RDF.BaseQuad>({ blankNodePrefix: 'b' }) });
+      const stream = streamifyString(`
+{
+  "@context": { "sh": "http://www.w3.org/ns/shacl#" },
+  "sh:result": [
+    {
+      "sh:focusNode": { "@id": "ex:Alice" },
+      "sh:sourceShape": { "@id": "_:b1" }
+    }
+  ]
+}`);
+      const quads: RDF.BaseQuad[] = await arrayifyStream(stream.pipe(parser));
+      const result = quads.find(quad => quad.predicate.value.endsWith('#result'))!;
+      const sourceShape = quads.find(quad => quad.predicate.value.endsWith('#sourceShape'))!;
+      expect(new Set([ result.subject.value, result.object.value, sourceShape.object.value ]).size).toBe(3);
+      expect(sourceShape.subject.equals(result.object)).toBe(true);
+    });
+  });
+
   (<any> each ([
     [ true ],
     [ false ],

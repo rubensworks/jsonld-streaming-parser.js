@@ -31,6 +31,7 @@ export class Util {
   public readonly rdfJson: RDF.NamedNode;
 
   private readonly parsingContext: ParsingContext;
+  private readonly blankNodeLabels: Map<string, RDF.BlankNode> = new Map();
 
   public constructor(options: { parsingContext: ParsingContext; dataFactory?: RDF.DataFactory<RDF.BaseQuad> }) {
     this.parsingContext = options.parsingContext;
@@ -42,6 +43,21 @@ export class Util {
     this.rdfNil = this.dataFactory.namedNode(`${Util.RDF}nil`);
     this.rdfType = this.dataFactory.namedNode(`${Util.RDF}type`);
     this.rdfJson = this.dataFactory.namedNode(`${Util.RDF}JSON`);
+  }
+
+  /**
+   * Get a unique blank node for the given label.
+   * The same blank node will be returned for the same label later in this same parser.
+   * @param {string} label A blank node label.
+   * @return {RDF.BlankNode} A blank node.
+   */
+  public blankNodeForLabel(label: string): RDF.BlankNode {
+    let blankNode = this.blankNodeLabels.get(label);
+    if (!blankNode) {
+      blankNode = this.dataFactory.blankNode();
+      this.blankNodeLabels.set(label, blankNode);
+    }
+    return blankNode;
   }
 
   /**
@@ -602,7 +618,7 @@ export class Util {
     // Check if the predicate is a blank node
     if (expanded.startsWith('_') && expanded[1] === ':') {
       if (this.parsingContext.produceGeneralizedRdf) {
-        return this.dataFactory.blankNode(expanded.slice(2));
+        return this.blankNodeForLabel(expanded.slice(2));
       }
       return null;
     }
@@ -629,7 +645,7 @@ export class Util {
    */
   public resourceToTerm(context: JsonLdContextNormalized, key: string): RDF.NamedNode | RDF.BlankNode | null {
     if (key.startsWith('_:')) {
-      return this.dataFactory.blankNode(key.slice(2));
+      return this.blankNodeForLabel(key.slice(2));
     }
     const iri = context.expandTerm(key, false, this.parsingContext.getExpandOptions());
     if (!Util.isValidIri(iri)) {
@@ -652,7 +668,7 @@ export class Util {
    */
   public createVocabOrBaseTerm(context: JsonLdContextNormalized, key: string): RDF.Term | null {
     if (key.startsWith('_:')) {
-      return this.dataFactory.blankNode(key.slice(2));
+      return this.blankNodeForLabel(key.slice(2));
     }
     const expandOptions = this.parsingContext.getExpandOptions();
     let expanded = context.expandTerm(key, true, expandOptions);
