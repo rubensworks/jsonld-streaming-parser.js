@@ -150,36 +150,29 @@ describe('JsonLdParser', () => {
         .toThrow(new ErrorCoded(`Unsupported JSON-LD media type text/turtle`, ERROR_CODES.LOADING_DOCUMENT_FAILED));
     });
 
-    // eslint-disable-next-line max-len
-    it('should error on an application/activity+json without link header if the wellknowntypes do not include it', () => {
-      expect(() => JsonLdParser.fromHttpResponse('BASE', 'application/activity+json', undefined, {
+    it('should handle an application/activity+json without link header if the wellknowntypes do not include it', () => {
+      const parser = JsonLdParser.fromHttpResponse('BASE', 'application/activity+json', undefined, {
         wellKnownMediaTypes: [],
-      })).toThrow(new ErrorCoded(`Missing context link header for media type application/activity+json on BASE`, ERROR_CODES.LOADING_DOCUMENT_FAILED));
+      });
+      expect((<any> parser).options.baseIRI).toBe('BASE');
+      expect((<any> parser).options.context).toBeUndefined();
     });
 
-    it('should error on a plain JSON response without link header', () => {
-      expect(() => JsonLdParser.fromHttpResponse('BASE', 'application/json'))
-        .toThrow(new ErrorCoded(`Missing context link header for media type application/json on BASE`, ERROR_CODES.LOADING_DOCUMENT_FAILED));
+    it('should handle a plain JSON response without link header', () => {
+      const parser = JsonLdParser.fromHttpResponse('BASE', 'application/json');
+      expect((<any> parser).options.baseIRI).toBe('BASE');
+      expect((<any> parser).options.context).toBeUndefined();
     });
 
-    it('should error on a JSON extension type without link header', () => {
-      expect(() => JsonLdParser.fromHttpResponse('BASE', 'text/turtle+json'))
-        .toThrow(new ErrorCoded(`Missing context link header for media type text/turtle+json on BASE`, ERROR_CODES.LOADING_DOCUMENT_FAILED));
+    it('should handle a JSON extension type without link header', () => {
+      const parser = JsonLdParser.fromHttpResponse('BASE', 'text/turtle+json');
+      expect((<any> parser).options.baseIRI).toBe('BASE');
+      expect((<any> parser).options.context).toBeUndefined();
     });
 
-    // eslint-disable-next-line max-len
-    // eslint-disable-next-line max-len
     it('should handle a plain JSON response without link header when ignoreMissingContextLinkHeader is true', () => {
       // eslint-disable-next-line max-len
       const parser = JsonLdParser.fromHttpResponse('BASE', 'application/json', undefined, { ignoreMissingContextLinkHeader: true });
-      expect((<any> parser).options.baseIRI).toBe('BASE');
-    });
-
-    // eslint-disable-next-line max-len
-    // eslint-disable-next-line max-len
-    it('should handle a JSON extension type without link header when ignoreMissingContextLinkHeader is true', () => {
-      // eslint-disable-next-line max-len
-      const parser = JsonLdParser.fromHttpResponse('BASE', 'text/turtle+json', undefined, { ignoreMissingContextLinkHeader: true });
       expect((<any> parser).options.baseIRI).toBe('BASE');
     });
 
@@ -265,6 +258,38 @@ describe('JsonLdParser', () => {
       }));
       expect((<any> parser).options.baseIRI).toBe('BASE');
       expect((<any> parser).options.streamingProfile).not.toBe(true);
+    });
+  });
+
+  describe('#fromHttpResponse for documents with their own context', () => {
+    it('should parse a plain JSON document with an embedded context and no link header', async() => {
+      const parser = JsonLdParser.fromHttpResponse('http://ex.org/doc.json', 'application/json', undefined, { dataFactory: DF });
+      const stream = streamifyString(JSON.stringify({
+        '@context': { '@vocab': 'http://example/vocab#' },
+        '@id': '',
+        term: 'object',
+      }));
+      await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+        DF.quad(DF.namedNode('http://ex.org/doc.json'), DF.namedNode('http://example/vocab#term'), DF.literal('object')),
+      ]);
+    });
+
+    it('should parse a JSON extension type document with an embedded context and no link header', async() => {
+      const parser = JsonLdParser.fromHttpResponse('http://ex.org/doc.jldt', 'application/jldTest+json', undefined, { dataFactory: DF });
+      const stream = streamifyString(JSON.stringify({
+        '@context': { '@vocab': 'http://example/vocab#' },
+        '@id': '',
+        term: 'object',
+      }));
+      await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([
+        DF.quad(DF.namedNode('http://ex.org/doc.jldt'), DF.namedNode('http://example/vocab#term'), DF.literal('object')),
+      ]);
+    });
+
+    it('should produce no quads for a plain JSON document without any context', async() => {
+      const parser = JsonLdParser.fromHttpResponse('http://ex.org/doc.json', 'application/json', undefined, { dataFactory: DF });
+      const stream = streamifyString(JSON.stringify({ term: 'object' }));
+      await expect(arrayifyStream(stream.pipe(parser))).resolves.toBeRdfIsomorphic([]);
     });
   });
 
