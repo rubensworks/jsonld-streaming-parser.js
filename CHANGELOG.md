@@ -1,6 +1,12 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+<a name="v5.0.5"></a>
+## [v5.0.5](https://github.com/rubensworks/streaming-jsonld-parser.js/compare/v5.0.2...v5.0.5) - 2027-01-02
+
+### Fixed
+* [Fix rejection of JSON documents without context link header but with `@context` (#179)](https://github.com/rubensworks/streaming-jsonld-parser.js/commit/e277bf04d4f15f773227b05206b753f1a18fae54)
+
 <a name="v5.0.4"></a>
 ## [v5.0.4](https://github.com/rubensworks/streaming-jsonld-parser.js/compare/v5.0.3...v5.0.4) - 2026-12-12
 
