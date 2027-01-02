@@ -124,7 +124,8 @@ export class JsonLdParser extends Transform implements RDF.Sink<EventEmitter, RD
         throw new ErrorCoded(`Unsupported JSON-LD media type ${mediaType}`, ERROR_CODES.LOADING_DOCUMENT_FAILED);
       }
 
-      // We need exactly one JSON-LD context in the link header
+      // At most one JSON-LD context may be given in the link header.
+      // Without one, the document is parsed with its own @context, as in the JSON-LD 1.1 API's LoadDocumentCallback.
       if (headers && headers.has('Link')) {
         for (const [ key, value ] of headers.entries()) {
           if (key === 'link') {
@@ -137,9 +138,6 @@ export class JsonLdParser extends Transform implements RDF.Sink<EventEmitter, RD
             }
           }
         }
-      }
-      if (!context && !options?.ignoreMissingContextLinkHeader) {
-        throw new ErrorCoded(`Missing context link header for media type ${mediaType} on ${baseIRI}`, ERROR_CODES.LOADING_DOCUMENT_FAILED);
       }
     }
 
@@ -690,8 +688,8 @@ export interface IJsonLdParserOptions {
    */
   documentLoader?: IDocumentLoader;
   /**
-   * If the lack of JSON-LD context link headers on raw JSON documents should NOT result in an error.
-   * If true, raw JSON documents can be considered first-class JSON-LD documents.
+   * @deprecated Raw JSON documents without a JSON-LD context link header no longer result in an error,
+   * so this option has no effect.
    */
   ignoreMissingContextLinkHeader?: boolean;
   /**
